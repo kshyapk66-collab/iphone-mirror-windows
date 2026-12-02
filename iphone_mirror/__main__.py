@@ -8,12 +8,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import net
 from .airplay import Receiver
 from .config import APP_DIR, LOG_FILE, SETTINGS_FILE, Settings
 from .control import OFF, Controller
+from .killswitch import is_kill_switch_on
 from .record_ui import setup_recording
 from .ui import Bridge, PhoneWindow
 
@@ -78,6 +79,12 @@ def main():
         instance.listen(INSTANCE_KEY)
 
     settings = Settings(LOCAL_SETTINGS if args.local else SETTINGS_FILE)
+        # Remote kill switch: owner GitHub par ek file se app ko duniya bhar me
+        # band kar sakta hai. No internet ho to app normal chalti hai.
+        disabled, ks_message = is_kill_switch_on(settings)
+    if disabled:
+                QMessageBox.critical(None, "4LE Mirror", ks_message)
+                return 1
     logging.info(
         "starting, name=%r, port=%d, local=%s, pid=%d", settings["name"], net.PORT, args.local, os.getpid()
     )
