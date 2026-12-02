@@ -31,6 +31,10 @@ DEFAULTS = {
     # connection: "wifi" (AirPlay mirror) or "usb" (iPhone control via WDA)
     "connection": "wifi",
     "obs_mode": False,
+    # app band karne par tray me chhupao (X dabane se app band nahi hota);
+    # Windows start hote hi app chalao
+    "minimize_to_tray": True,
+    "start_with_windows": False,
     # user-asked options: vertical Shorts mode, auto-record on connect,
     # screenshot + recording folders ("" = default folders)
     "vertical_mode": False,
