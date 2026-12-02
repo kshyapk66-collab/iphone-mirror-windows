@@ -27,7 +27,10 @@ jobs:
       - name: Install NSIS
         run: choco install nsis -y
       - name: Build installer (NSIS)
-        run: makensis installer.nsi
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { $nsis = "makensis" }
+          & $nsis installer.nsi
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
