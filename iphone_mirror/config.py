@@ -20,7 +20,7 @@ DEFAULTS = {
     "height": 1080,
     "fps": 60,
     "audio": True,
-    "always_on_top": True,
+    "always_on_top": False,
     # window geometry (logical pixels); 0 = automatic
     "x": None,
     "y": None,
