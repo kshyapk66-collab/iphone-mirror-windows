@@ -49,7 +49,7 @@ class VideoDecoder(threading.Thread):
     def __init__(self, on_frame):
         super().__init__(name="video-decoder", daemon=True)
         self.on_frame = on_frame
-        self.q = queue.Queue(maxsize=240)
+        self.q = queue.Queue(maxsize=48)  # low lag: 48 frames (~0.8s), stale frames drop fast
         self.target = None  # (w, h) in device pixels, set by the UI
         self.last_frame = None  # full-resolution av.VideoFrame (for screenshots)
         self._codec = None
