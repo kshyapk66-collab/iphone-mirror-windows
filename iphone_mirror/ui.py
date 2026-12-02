@@ -706,7 +706,7 @@ class PhoneWindow(QWidget):
         tw = min(float(fm.horizontalAdvance(text)), max_w - 46)
         text = fm.elidedText(text, Qt.ElideRight, int(tw))
         pill = QRectF(rect.x() + 12, rect.y() + 12, 30 + fm.horizontalAdvance(text) + 16, 28)
-                p.setPen(QPen(QColor(42, 43, 49, 255), 1))
+        p.setPen(QPen(QColor(42, 43, 49, 255), 1))
         p.setBrush(QColor(23, 24, 29, 235))
         p.drawRoundedRect(pill, 14, 14)
         p.setBrush(dot)
