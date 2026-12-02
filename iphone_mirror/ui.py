@@ -617,7 +617,7 @@ class PhoneWindow(QWidget):
         return QRectF(SHADOW, SHADOW + BAR + h + 6, w, BBAR - 12)
 
     def _bottom_buttons(self):
-                b = self._bottom_bar_rect()
+        b = self._bottom_bar_rect()
         labels = [("record", "●  REC"), ("shot", "Screenshot"), ("settings", "Settings")]
         bw = 118.0
         bh = 34.0
