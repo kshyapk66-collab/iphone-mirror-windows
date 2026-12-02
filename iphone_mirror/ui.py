@@ -1045,9 +1045,10 @@ class PhoneWindow(QWidget):
         try:
             arr = frame.to_ndarray(format="bgra")
             img = QImage(arr.data, arr.shape[1], arr.shape[0], arr.strides[0], QImage.Format_RGB32).copy()
-            folder = Path.home() / "Pictures" / "4LE Mirror"
+            custom = (self.settings.get("screenshot_folder") or "").strip()
+            folder = Path(custom) if custom else Path.home() / "Pictures" / "4LE Mirror"
             folder.mkdir(parents=True, exist_ok=True)
-            path = folder / time.strftime("iPhone %Y-%m-%d %H-%M-%S.png")
+            path = folder / time.strftime("4LE Mirror %Y-%m-%d %H-%M-%S.png")
             img.save(str(path))
             if self._tray:
                 self._tray.showMessage("Screenshot saved", str(path), app_icon(), 3000)
