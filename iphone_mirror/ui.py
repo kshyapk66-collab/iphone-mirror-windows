@@ -31,7 +31,7 @@ from PySide6.QtGui import (
     QRadialGradient,
     QTransform,
 )
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon, QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 from .control import ERROR, OFF, READY, STARTING
 
@@ -162,8 +162,7 @@ class PhoneWindow(QWidget):
         self.control_state = OFF  # controller state as of the last on_control (GUI thread)
         self.control_message = ""
         self._control_serial = 0  # Controller.snapshot() serial of the shown state
-        self._error_serial = None  # serial of the last error shown in a message box
-        self._error_box = None
+        self._error_serial = None  # serial of the last error shown (hint me dikhta hai)
         self._g = None  # gesture in progress: dict(pos0, pos, t0, moved, done, double)
         self._long_timer = QTimer(self, singleShot=True, interval=int(LONG_PRESS_S * 1000), timeout=self._on_long_press)
         self._pending_tap = None  # (x, y) fractions of a click that may still become a double tap
@@ -694,7 +693,13 @@ class PhoneWindow(QWidget):
         rect = self.phone_rect()
         pulse = 0.55 + 0.45 * math.sin(time.monotonic() * 4.0)
         if self.state == "mirroring":  # recording chal rahi hai
-            dot, text = QColor(255, 69, 58, int(255 * pulse)), "●  REC"
+            started = getattr(self, "_rec_started", None)
+            if started:
+                secs = int(time.monotonic() - started)
+                text = f"●  REC {secs // 60:02d}:{secs % 60:02d}"
+            else:
+                text = "●  REC"
+            dot = QColor(255, 69, 58, int(255 * pulse))
         elif self.state == "connecting":
             dot, text = QColor(245, 197, 24, int(255 * pulse)), "Connecting..."
         elif self.state == "paused":
