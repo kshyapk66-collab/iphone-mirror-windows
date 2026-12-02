@@ -1,0 +1,146 @@
+"""Recording (4K60 MP4, game + mic audio) and OBS Mode for iPhone Mirror.
+
+All wiring lives here so ui.py needs no edits: __main__.py calls
+setup_recording(win) once after creating the window.
+
+- Ctrl+R toggles recording (also from the system-tray menu).
+- Recording saves one MP4 to ~/Videos/iPhone Mirror/ : 3840x2160 @60fps
+  (4K upscale from the ~1080p AirPlay stream — iPhone screen is not native 4K),
+  game/device audio + mic mixed in, game 1.0x / mic 1.2x.
+  If no mic is found, game audio still records.
+- OBS Mode (tray menu) switches the frameless phone-shaped window to a normal
+  window with a title bar, so OBS Window Capture can grab it easily.
+  OBS me: Window Capture source -> window "iPhone Mirror" select karo.
+  Game Capture use mat karo — Qt window usme black dikhta hai.
+"""
+import logging
+import time
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import QAction
+
+from .recorder import MicCapture, Recorder
+
+log = logging.getLogger(__name__)
+
+
+def setup_recording(win):
+    win.recording = False
+    win.recorder = None
+    win._mic = None
+    win.obs_mode = bool(win.settings.get("obs_mode", False))
+
+    def on_device_audio(pcm):
+        """Device (game) audio hook from Player.write — runs on the audio thread."""
+        if win.recording and win.recorder is not None:
+            win.recorder.write_audio(pcm)
+
+    def on_mic_chunk(pcm):
+        if win.recording and win.recorder is not None:
+            win.recorder.write_audio(None, pcm)
+
+    def toggle_record():
+        if win.recording:
+            win.recording = False
+            mic, rec = win._mic, win.recorder
+            win._mic, win.recorder = None, None
+            try:
+                if mic is not None:
+                    mic.stop()
+            except Exception:
+                pass
+            try:
+                if rec is not None:
+                    rec.stop()
+            except Exception:
+                pass
+            win._hint("Recording saved — Videos / iPhone Mirror")
+            win.update()
+            return
+        if win.state != "mirroring":
+            win._hint("Mirror pehle start karo, phir record karo")
+            return
+        try:
+            folder = Path.home() / "Videos" / "iPhone Mirror"
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / time.strftime("iPhone %Y-%m-%d %H-%M-%S.mp4")
+            rec = Recorder(
+                str(path),
+                game_volume=float(win.settings.get("game_volume", 1.0)),
+                mic_volume=float(win.settings.get("mic_volume", 1.2)),
+            )
+            rec.start()
+        except Exception:
+            log.exception("recording start failed")
+            win._hint("Recording start nahi hui")
+            return
+        win.recorder = rec
+        win.recording = True
+        if win.settings.get("mic_record", True):
+            try:
+                win._mic = MicCapture(on_mic_chunk)
+                win._mic.start()
+            except Exception:
+                win._mic = None
+        win._hint("REC — 4K60 MP4, game + mic")
+        win.update()
+
+    def toggle_obs_mode():
+        """OBS-friendly window: normal title bar instead of the frameless phone shape."""
+        win.obs_mode = not win.obs_mode
+        win.settings["obs_mode"] = win.obs_mode
+        win.settings.save()
+        flags = Qt.Window if win.obs_mode else (Qt.FramelessWindowHint | Qt.Window)
+        if win.settings.get("always_on_top", True):
+            flags |= Qt.WindowStaysOnTopHint
+        pos = win.pos()
+        win.setWindowFlags(flags)
+        win.move(pos)
+        win.show()
+        win._hint(
+            "OBS Mode on — OBS me Window Capture: iPhone Mirror"
+            if win.obs_mode
+            else "OBS Mode off"
+        )
+
+    win.toggle_record = toggle_record
+    win.toggle_obs_mode = toggle_obs_mode
+    win.on_device_audio = on_device_audio
+
+    # feed every frame to the recorder + hook device audio once (audio flows while mirroring)
+    orig_on_frame = win.on_frame
+
+    def on_frame(arr, src_w, src_h):
+        orig_on_frame(arr, src_w, src_h)
+        if win.recording and win.recorder is not None:
+            win.recorder.write_video_frame(arr, arr.shape[1], arr.shape[0])
+        player = getattr(getattr(win, "rx", None), "player", None)
+        if player is not None and getattr(player, "on_pcm", None) is None:
+            player.on_pcm = on_device_audio
+
+    win.on_frame = on_frame
+
+    # stop recording cleanly when the window closes
+    orig_close = win.closeEvent
+
+    def close_event(e):
+        if win.recording:
+            toggle_record()
+        orig_close(e)
+
+    win.closeEvent = close_event
+
+    # Ctrl+R shortcut + tray menu actions (no ui.py edits needed)
+    win._rec_shortcut = QShortcut(QKeySequence("Ctrl+R"), win)
+    win._rec_shortcut.activated.connect(toggle_record)
+    tray_menu = getattr(win, "_tray_menu", None)
+    if tray_menu is not None:
+        tray_menu.addSeparator()
+        rec_action = QAction("Record Screen (4K60)  Ctrl+R", tray_menu)
+        rec_action.triggered.connect(toggle_record)
+        tray_menu.addAction(rec_action)
+        obs_action = QAction("OBS Mode (normal window)", tray_menu, checkable=True, checked=win.obs_mode)
+        obs_action.triggered.connect(toggle_obs_mode)
+        tray_menu.addAction(obs_action)

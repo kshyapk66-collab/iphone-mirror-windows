@@ -35,6 +35,7 @@ class Player:
         self._started = False
         self.gain = 1.0
         self.muted = False
+        self.on_pcm = None  # hook set by record_ui: device audio for recording
         self._stream = None
         try:
             import sounddevice as sd
@@ -70,6 +71,12 @@ class Player:
                 self._buffered -= len(self._chunks.popleft())
             if not self._started and self._buffered >= self.PREBUFFER:
                 self._started = True
+        # recording hook: called outside the lock (encoding is slow, must not block playback)
+        if self.on_pcm is not None:
+            try:
+                self.on_pcm(pcm)
+            except Exception:
+                log.exception("record audio hook failed")
 
     def _callback(self, outdata, frames, time_info, status):
         outdata.fill(0)

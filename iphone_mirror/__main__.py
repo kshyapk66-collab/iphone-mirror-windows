@@ -14,6 +14,7 @@ from . import net
 from .airplay import Receiver
 from .config import APP_DIR, LOG_FILE, SETTINGS_FILE, Settings
 from .control import OFF, Controller
+from .record_ui import setup_recording
 from .ui import Bridge, PhoneWindow
 
 INSTANCE_KEY = "iPhoneMirror-single-instance"
@@ -84,6 +85,7 @@ def main():
     # Controller.on_state runs on the control thread: hand it to the GUI thread via a queued signal
     ctrl = Controller(on_state=lambda state, message: bridge.control.emit(state, message))
     win = PhoneWindow(settings, None, ctrl)
+    setup_recording(win)  # Ctrl+R recording + OBS Mode + tray actions
     rx = Receiver(
         settings,
         on_frame=lambda arr, w, h: bridge.frame.emit(arr, w, h),
