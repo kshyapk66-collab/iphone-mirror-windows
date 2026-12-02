@@ -16,7 +16,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
       - name: Check Python syntax (fail loudly, never ship a broken exe)
-              run: python -m compileall -q iphone_mirror main.py
+        run: python -m compileall -q iphone_mirror main.py
       - name: Build EXE with PyInstaller
         run: pyinstaller --noconfirm --clean iphone-mirror.spec
       - name: Upload EXE folder
