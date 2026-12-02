@@ -30,8 +30,8 @@ DEFAULTS = {
     "mic_volume": 1.2,
     # connection: "wifi" (AirPlay mirror) or "usb" (iPhone control via WDA)
     "connection": "wifi",
-        # remote kill switch file (owner edits kill-switch.json on GitHub to disable the app)
-        "kill_switch_url": "https://raw.githubusercontent.com/kshyapk66-collab/iphone-mirror-windows/main/kill-switch.json",
+    # remote kill switch file (owner edits kill-switch.json on GitHub to disable the app)
+    "kill_switch_url": "https://raw.githubusercontent.com/kshyapk66-collab/iphone-mirror-windows/main/kill-switch.json",
     "obs_mode": False,
     # app band karne par tray me chhupao (X dabane se app band nahi hota);
     # Windows start hote hi app chalao

@@ -79,9 +79,9 @@ def main():
         instance.listen(INSTANCE_KEY)
 
     settings = Settings(LOCAL_SETTINGS if args.local else SETTINGS_FILE)
-        # Remote kill switch: owner GitHub par ek file se app ko duniya bhar me
-        # band kar sakta hai. No internet ho to app normal chalti hai.
-        disabled, ks_message = is_kill_switch_on(settings)
+    # Remote kill switch: owner GitHub par ek file se app ko duniya bhar me
+    # band kar sakta hai. No internet ho to app normal chalti hai.
+    disabled, ks_message = is_kill_switch_on(settings)
     if disabled:
                 QMessageBox.critical(None, "4LE Mirror", ks_message)
                 return 1
