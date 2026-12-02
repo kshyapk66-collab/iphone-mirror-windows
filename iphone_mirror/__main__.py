@@ -62,7 +62,7 @@ def main():
         net.PORT = args.port
     setup_logging()
     app = QApplication(sys.argv[:1])
-    app.setApplicationName("iPhone Mirror")
+    app.setApplicationName("4LE Mirror")
 
     instance = None
     if not args.local:
