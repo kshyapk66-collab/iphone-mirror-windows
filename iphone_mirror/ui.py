@@ -336,17 +336,9 @@ class PhoneWindow(QWidget):
         self.update()
 
     def _show_control_error(self, message):
-        if self._error_box is not None:
-            try:
-                self._error_box.close()
-            except RuntimeError:  # already deleted
-                pass
-        box = QMessageBox(QMessageBox.Warning, "iPhone control", message, QMessageBox.Ok, self)
-        box.setWindowModality(Qt.NonModal)
-        box.setAttribute(Qt.WA_DeleteOnClose)
-        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        box.show()
-        self._error_box = box
+        # Magic UI fix: popup band — error sirf top bar status + hint me dikhta hai
+        short = (message or "iPhone control failed.").splitlines()[0]
+        self._hint(f"USB control nahi chala — {short}")
 
     # ------------------------------------------------------------ painting
     def paintEvent(self, _):
@@ -392,6 +384,8 @@ class PhoneWindow(QWidget):
         if self.hover:
             self._paint_bar(p)
         self._paint_bottom_bar(p)
+        self._paint_magic_frame(p)
+        self._paint_status_pill(p)
         p.end()
 
     def _paint_placeholder(self, p, rect, r):
@@ -406,6 +400,17 @@ class PhoneWindow(QWidget):
         glow.setColorAt(0, QColor(245, 197, 24, 80))
         glow.setColorAt(1, QColor(245, 197, 24, 0))
         p.setBrush(glow)
+        p.drawRoundedRect(rect, r, r)
+
+        # Magic UI shimmer: roshni ki patti jo screen par ghumti hai
+        t = (time.monotonic() % 4.0) / 4.0
+        sx = rect.x() - rect.width() * 0.4 + t * rect.width() * 1.8
+        shimmer = QLinearGradient(sx, rect.y(), sx + rect.width() * 0.35, rect.y())
+        shimmer.setColorAt(0.0, QColor(245, 197, 24, 0))
+        shimmer.setColorAt(0.5, QColor(245, 197, 24, 26))
+        shimmer.setColorAt(1.0, QColor(245, 197, 24, 0))
+        p.setPen(Qt.NoPen)
+        p.setBrush(shimmer)
         p.drawRoundedRect(rect, r, r)
 
         self._paint_airplay_glyph(p, rect)
@@ -642,24 +647,69 @@ class PhoneWindow(QWidget):
 
     def _paint_bottom_bar(self, p):
         b = self._bottom_bar_rect()
+        # Magic UI glass bar: dark gradient + gold top edge
+        glass = QLinearGradient(b.topLeft(), b.bottomLeft())
+        glass.setColorAt(0.0, QColor(38, 32, 12, 255))
+        glass.setColorAt(1.0, QColor(16, 16, 20, 255))
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(24, 24, 28, 255))
+        p.setBrush(glass)
         p.drawRoundedRect(b, 10, 10)
+        p.setPen(QPen(QColor(245, 197, 24, 110), 1))
+        p.drawLine(QPointF(b.x() + 14, b.y() + 1), QPointF(b.right() - 14, b.y() + 1))
         labels = {"record": "●  REC", "shot": "Screenshot", "settings": "Settings"}
         font = QFont("Segoe UI Semibold", 10)
         p.setFont(font)
         for name, r in self._bottom_buttons().items():
             if getattr(self, "_hover_bbtn", None) == name:
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(255, 255, 255, 30))
+                p.setBrush(QColor(245, 197, 24, 45))
                 p.drawRoundedRect(r, 8, 8)
             if name == "record" and getattr(self, "recording", False):
-                p.setPen(QColor(255, 69, 58, 255))
+                pulse = 150 + int(105 * math.sin(time.monotonic() * 5.0))
+                p.setPen(QColor(255, 69, 58, pulse))
             elif name == "record":
                 p.setPen(QColor(245, 197, 24, 255))
             else:
                 p.setPen(QColor(255, 255, 255, 220))
             p.drawText(r, Qt.AlignCenter, labels[name])
+
+    def _paint_magic_frame(self, p):
+        """Magic UI: animated gold gradient border + soft glow around the panel."""
+        t = (time.monotonic() % 4.0) / 4.0
+        rect = QRectF(1.5, 1.5, self.width() - 3, self.height() - 3)
+        grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        grad.setColorAt(0.0, QColor(184, 134, 11, 220))
+        grad.setColorAt(t, QColor(255, 223, 88, 255))
+        grad.setColorAt(1.0, QColor(184, 134, 11, 220))
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor(245, 197, 24, 40), 6))
+        p.drawRoundedRect(rect, 12, 12)
+        p.setPen(QPen(grad, 2.5))
+        p.drawRoundedRect(rect, 12, 12)
+
+    def _paint_status_pill(self, p):
+        """Magic UI status pill: LIVE / Waiting / Connecting — top-left corner."""
+        if self.state == "mirroring" and not getattr(self, "recording", False):
+            return
+        rect = self.phone_rect()
+        pulse = 0.55 + 0.45 * math.sin(time.monotonic() * 4.0)
+        if self.state == "mirroring":  # recording chal rahi hai
+            dot, text = QColor(255, 69, 58, int(255 * pulse)), "●  REC"
+        elif self.state == "connecting":
+            dot, text = QColor(245, 197, 24, int(255 * pulse)), "Connecting..."
+        elif self.state == "paused":
+            dot, text = QColor(255, 255, 255, 200), "iPhone locked"
+        else:
+            dot, text = QColor(245, 197, 24, int(255 * pulse)), "Waiting for iPhone"
+        pill = QRectF(rect.x() + 12, rect.y() + 12, 168, 28)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 0, 0, 170))
+        p.drawRoundedRect(pill, 14, 14)
+        p.setBrush(dot)
+        p.drawEllipse(QPointF(pill.x() + 18, pill.center().y()), 5, 5)
+        p.setPen(QColor(255, 255, 255, 235))
+        p.setFont(QFont("Segoe UI Semibold", 10))
+        p.drawText(QRectF(pill.x() + 30, pill.y(), pill.width() - 36, pill.height()), Qt.AlignVCenter | Qt.AlignLeft, text)
 
     def _bottom_button(self, name):
         if name == "record":
@@ -715,7 +765,8 @@ class PhoneWindow(QWidget):
 
     # ------------------------------------------------------------ animation
     def _needs_anim(self):
-        return bool(self._effects) or (self.hover and self.control_state == STARTING)
+        # Magic UI: gold border + LIVE dot + shimmer hamesha animate karte hain
+        return True
 
     def _update_anim(self):
         if self._needs_anim() and not self._anim.isActive():
