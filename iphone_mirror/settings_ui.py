@@ -32,6 +32,27 @@ QUALITIES = [
 ]
 
 
+# mirror (live screen share) qualities — the size/fps the iPhone is asked to send.
+# Takes effect on the NEXT iPhone connection (disconnect + reconnect).
+MIRROR_QUALITIES = [
+    ("720p — 1280 x 720 @ 30 fps", 1280, 720, 30),
+    ("720p — 1280 x 720 @ 60 fps", 1280, 720, 60),
+    ("1080p — 1920 x 1080 @ 30 fps", 1920, 1080, 30),
+    ("1080p — 1920 x 1080 @ 60 fps", 1920, 1080, 60),
+    ("1440p — 2560 x 1440 @ 60 fps", 2560, 1440, 60),
+]
+
+
+def _mirror_index(settings):
+    w = int(settings.get("width", 1920))
+    h = int(settings.get("height", 1080))
+    f = int(settings.get("fps", 60))
+    for i, (_, qw, qh, qf) in enumerate(MIRROR_QUALITIES):
+        if (qw, qh, qf) == (w, h, f):
+            return i
+    return 3
+
+
 def _quality_index(settings):
     w = int(settings.get("record_width", 3840))
     h = int(settings.get("record_height", 2160))
@@ -51,6 +72,15 @@ class SettingsDialog(QDialog):
         self.setMinimumWidth(420)
 
         form = QFormLayout()
+
+        self.mirror = QComboBox()
+        for label, _, _, _ in MIRROR_QUALITIES:
+            self.mirror.addItem(label)
+        self.mirror.setCurrentIndex(_mirror_index(self.settings))
+        form.addRow("Mirror quality:", self.mirror)
+        note0 = QLabel("Live screen share ki quality — iPhone ko dobara\nconnect karne par lagegi (Screen Mirroring off/on).")
+        note0.setWordWrap(True)
+        form.addRow("", note0)
 
         self.quality = QComboBox()
         for label, _, _, _ in QUALITIES:
@@ -106,6 +136,10 @@ class SettingsDialog(QDialog):
         self.setLayout(layout)
 
     def save(self):
+        _, mw, mh, mf = MIRROR_QUALITIES[self.mirror.currentIndex()]
+        self.settings["width"] = mw
+        self.settings["height"] = mh
+        self.settings["fps"] = mf
         _, w, h, f = QUALITIES[self.quality.currentIndex()]
         self.settings["record_width"] = w
         self.settings["record_height"] = h
