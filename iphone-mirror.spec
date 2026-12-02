@@ -1,14 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller spec for iPhone Mirror for Windows (0xCodez/iphone-mirror-windows)
-# Entry: python -m iphone_mirror  -> iphone_mirror/__main__.py
-# Build on Windows PC only. Do not build on Linux.
-# Usage on PC: build-exe.bat
+# PyInstaller spec v2 — FIXED entry point
+# Old bug: Analysis pointed at iphone_mirror/__main__.py directly.
+# That file uses relative imports, so the exe crashed on start with:
+#   ImportError: attempted relative import with no known parent package
+# Fix: entry is main.py at the repo root, which does
+#   from iphone_mirror.__main__ import main
+# exactly like `python -m iphone_mirror`.
+# Build on Windows PC only.
 # Output: dist/iPhoneMirror/iPhoneMirror.exe (onedir, windowed, no console)
 
 block_cipher = None
 
 a = Analysis(
-    ['iphone_mirror/__main__.py'],
+    ['main.py'],
     pathex=[],
     binaries=[],
     datas=[
@@ -16,6 +20,20 @@ a = Analysis(
         ('licenses', 'licenses'),
     ],
     hiddenimports=[
+        'iphone_mirror',
+        'iphone_mirror.__main__',
+        'iphone_mirror.airplay',
+        'iphone_mirror.audio',
+        'iphone_mirror.config',
+        'iphone_mirror.control',
+        'iphone_mirror.discovery',
+        'iphone_mirror.fairplay',
+        'iphone_mirror.fairplay.playfair',
+        'iphone_mirror.net',
+        'iphone_mirror.pairing',
+        'iphone_mirror.recorder',
+        'iphone_mirror.ui',
+        'iphone_mirror.video',
         'PySide6.QtCore',
         'PySide6.QtGui',
         'PySide6.QtWidgets',
