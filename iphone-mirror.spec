@@ -29,6 +29,7 @@ a = Analysis(
         'iphone_mirror.discovery',
         'iphone_mirror.fairplay',
         'iphone_mirror.fairplay.playfair',
+                'iphone_mirror.killswitch',
         'iphone_mirror.net',
         'iphone_mirror.pairing',
         'iphone_mirror.recorder',
