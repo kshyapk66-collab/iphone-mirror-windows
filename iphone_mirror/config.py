@@ -31,6 +31,12 @@ DEFAULTS = {
     # connection: "wifi" (AirPlay mirror) or "usb" (iPhone control via WDA)
     "connection": "wifi",
     "obs_mode": False,
+    # user-asked options: vertical Shorts mode, auto-record on connect,
+    # screenshot + recording folders ("" = default folders)
+    "vertical_mode": False,
+    "auto_record": False,
+    "screenshot_folder": "",
+    "record_folder": "",
     # window geometry (logical pixels); 0 = automatic
     "x": None,
     "y": None,
