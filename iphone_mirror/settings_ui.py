@@ -1,0 +1,143 @@
+"""Settings dialog for 4LE Mirror — everything the user can set themselves.
+
+Opened from the system-tray menu (Settings...) or with Ctrl+comma.
+No ui.py edits needed: record_ui.py wires it into the tray menu + shortcut.
+
+Honest limits shown in the dialog itself:
+- 4K and 8K are UPSCALE from the ~1080p AirPlay stream. The iPhone screen
+  is not native 4K or 8K, so these settings change the recording file size,
+  not the iPhone's own pixels. 8K needs a fast PC or frames will drop.
+- Wi-Fi = AirPlay mirroring (the mirror itself). USB = iPhone control only
+  (mouse/keyboard via WebDriverAgent); mirroring still comes over Wi-Fi.
+  USB control needs iTunes + the WDA setup from control.bat first.
+"""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLabel,
+    QSlider,
+    QVBoxLayout,
+)
+
+# label, record_width, record_height, record_fps
+QUALITIES = [
+    ("1080p — 1920 x 1080 @ 60 fps", 1920, 1080, 60),
+    ("4K Upscale — 3840 x 2160 @ 60 fps", 3840, 2160, 60),
+    ("4K Upscale — 3840 x 2160 @ 30 fps", 3840, 2160, 30),
+    ("8K Upscale — 7680 x 4320 @ 30 fps", 7680, 4320, 30),
+]
+
+
+def _quality_index(settings):
+    w = int(settings.get("record_width", 3840))
+    h = int(settings.get("record_height", 2160))
+    f = int(settings.get("record_fps", 60))
+    for i, (_, qw, qh, qf) in enumerate(QUALITIES):
+        if (qw, qh, qf) == (w, h, f):
+            return i
+    return 1
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.settings = win.settings
+        self.setWindowTitle("4LE Mirror — Settings")
+        self.setMinimumWidth(420)
+
+        form = QFormLayout()
+
+        self.quality = QComboBox()
+        for label, _, _, _ in QUALITIES:
+            self.quality.addItem(label)
+        self.quality.setCurrentIndex(_quality_index(self.settings))
+        form.addRow("Recording quality:", self.quality)
+        note = QLabel("4K / 8K sirf upscale hai — iPhone screen native 4K/8K nahi hai.\n"
+                      "8K ke liye fast PC chahiye, warna frame drop hoga.")
+        note.setWordWrap(True)
+        form.addRow("", note)
+
+        self.connection = QComboBox()
+        self.connection.addItem("Wi-Fi — AirPlay mirror", "wifi")
+        self.connection.addItem("USB — iPhone control (WDA)", "usb")
+        cur = self.settings.get("connection", "wifi")
+        self.connection.setCurrentIndex(1 if cur == "usb" else 0)
+        form.addRow("Connection:", self.connection)
+        note2 = QLabel("USB sirf control ke liye hai (mouse/keyboard).\n"
+                       "Mirror hamesha Wi-Fi AirPlay se aata hai.\n"
+                       "USB control ke liye iTunes + control.bat setup chahiye.")
+        note2.setWordWrap(True)
+        form.addRow("", note2)
+
+        self.mic_slider = QSlider(Qt.Horizontal)
+        self.mic_slider.setRange(0, 200)
+        self.mic_slider.setValue(int(float(self.settings.get("mic_volume", 1.2)) * 100))
+        form.addRow("Mic volume %:", self.mic_slider)
+
+        self.game_slider = QSlider(Qt.Horizontal)
+        self.game_slider.setRange(0, 200)
+        self.game_slider.setValue(int(float(self.settings.get("game_volume", 1.0)) * 100))
+        form.addRow("Game volume %:", self.game_slider)
+
+        self.mic_on = QCheckBox("Mic recording on")
+        self.mic_on.setChecked(bool(self.settings.get("mic_record", True)))
+        form.addRow("", self.mic_on)
+
+        self.top = QCheckBox("Always on Top (dusre app ke upar rahe)")
+        self.top.setChecked(bool(self.settings.get("always_on_top", False)))
+        form.addRow("", self.top)
+
+        self.obs = QCheckBox("OBS Mode (normal window, Window Capture ke liye)")
+        self.obs.setChecked(bool(getattr(win, "obs_mode", False)))
+        form.addRow("", self.obs)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout()
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+        self.setLayout(layout)
+
+    def save(self):
+        _, w, h, f = QUALITIES[self.quality.currentIndex()]
+        self.settings["record_width"] = w
+        self.settings["record_height"] = h
+        self.settings["record_fps"] = f
+        self.settings["connection"] = self.connection.currentData()
+        self.settings["mic_volume"] = self.mic_slider.value() / 100.0
+        self.settings["game_volume"] = self.game_slider.value() / 100.0
+        self.settings["mic_record"] = self.mic_on.isChecked()
+        self.settings["always_on_top"] = self.top.isChecked()
+        self.settings["obs_mode"] = self.obs.isChecked()
+        self.settings.save()
+
+        win = self.win
+        # apply always-on-top immediately
+        pos = win.pos()
+        win._apply_flags()
+        win.move(pos)
+        win.show()
+        # apply OBS Mode if it changed
+        if bool(getattr(win, "obs_mode", False)) != self.obs.isChecked():
+            win.toggle_obs_mode()
+        # apply connection: USB = start iPhone control, Wi-Fi = stop it
+        if win.ctrl is not None:
+            want_usb = self.connection.currentData() == "usb"
+            if want_usb and not win.ctrl.active:
+                win._toggle_control()
+            elif not want_usb and win.ctrl.active:
+                win._toggle_control()
+
+
+def open_settings(win):
+    dlg = SettingsDialog(win)
+    if dlg.exec():
+        dlg.save()
+        win._hint("Settings saved")
