@@ -618,6 +618,22 @@ class PhoneWindow(QWidget):
 
     def _bottom_buttons(self):
                 b = self._bottom_bar_rect()
+        labels = [("record", "●  REC"), ("shot", "Screenshot"), ("settings", "Settings")]
+        bw = 118.0
+        bh = 34.0
+        total = bw * len(labels) + 12 * (len(labels) - 1)
+        x = b.center().x() - total / 2
+        y = b.center().y() - bh / 2
+        return {n: QRectF(x + i * (bw + 12), y, bw, bh) for i, (n, _) in enumerate(labels)}
+
+    def _bottom_button_at(self, pos):
+        for name, r in self._bottom_buttons().items():
+            if r.contains(pos):
+                return name
+        return None
+
+    def _paint_bottom_bar(self, p):
+        b = self._bottom_bar_rect()
         # Pro theme: flat bar, 1px top border — saaf, professional look
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(23, 24, 29, 255))
