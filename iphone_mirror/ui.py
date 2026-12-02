@@ -702,10 +702,9 @@ class PhoneWindow(QWidget):
     def _paint_status_pill(self, p):
         """Magic UI status pill: LIVE / REC / Waiting / Connecting — top-left corner.
         Pill ki width text ke hisab se banti hai, isliye lamba text cut nahi hota."""
-        if self.state == "mirroring" and getattr(self, "recording", False):
-             = self.phone_rect()
+        rect = self.phone_rect()
         pulse = 0.55 + 0.45 * math.sin(time.monotonic() * 4.0)
-        if self.state == "mirroring":  # recording chal rahi hai
+        if self.state == "mirroring" and getattr(self, "recording", False):
             started = getattr(self, "_rec_started", None)
             if started:
                 secs = int(time.monotonic() - started)
@@ -714,11 +713,11 @@ class PhoneWindow(QWidget):
                 text = "●  REC"
             dot = QColor(255, 69, 58, int(255 * pulse))
         elif self.state == "mirroring":  # live mirror, recording off — size + FPS dikhao
-        sw, sh = getattr(self, "src_size", (0, 0))
-        size = f"{sw}x{sh}  ·  " if sw and sh else ""
-        fps = f"{self.fps:.0f} fps" if self.fps else ""
-        text = f"●  LIVE  {size}{fps}".strip()
-        dot = QColor(0, 200, 83, int(255 * pulse))
+            sw, sh = getattr(self, "src_size", (0, 0))
+            size = f"{sw}x{sh}  ·  " if sw and sh else ""
+            fps = f"{self.fps:.0f} fps" if self.fps else ""
+            text = f"●  LIVE  {size}{fps}".strip()
+            dot = QColor(0, 200, 83, int(255 * pulse))
         elif self.state == "connecting":
             dot, text = QColor(245, 197, 24, int(255 * pulse)), "Connecting..."
         elif self.state == "paused":
