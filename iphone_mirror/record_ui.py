@@ -18,8 +18,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QAction
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 
 from .recorder import MicCapture, Recorder
 
