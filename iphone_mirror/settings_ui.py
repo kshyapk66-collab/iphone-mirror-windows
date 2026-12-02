@@ -16,7 +16,8 @@ Honest limits shown in the dialog itself:
 """
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -222,6 +223,9 @@ class SettingsDialog(QDialog):
                        "install hona chahiye, warna control nahi chalega.")
         note2.setWordWrap(True)
         form.addRow("", note2)
+        self.driver_btn = QPushButton("Apple Devices install / update karo (Microsoft Store)")
+        self.driver_btn.clicked.connect(self._open_driver_store)
+        form.addRow("", self.driver_btn)
 
         self.shot_folder = QLineEdit(str(self.settings.get("screenshot_folder", "") or ""))
         self.shot_folder.setPlaceholderText("Default: Pictures / 4LE Mirror")
@@ -278,6 +282,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(subtitle)
         layout.addWidget(presets_label)
         layout.addLayout(preset_row)
+        layout.addLayout(form)
         layout.addWidget(buttons)
         self.setLayout(layout)
 
@@ -287,6 +292,11 @@ class SettingsDialog(QDialog):
         self.quality.setCurrentIndex(quality_idx)
         self.vertical.setChecked(vertical)
         self.auto_record.setChecked(auto_record)
+
+    def _open_driver_store(self):
+        """USB driver (Apple Devices) — official Microsoft Store listing kholo.
+        Store se install/update hota hai, aur Store hi use latest rakhta hai."""
+        QDesktopServices.openUrl(QUrl("ms-windows-store://pdp/?ProductId=9NP83LWLPZ9K"))
 
     def _pick_folder(self, field):
         folder = QFileDialog.getExistingDirectory(self, "Folder chuno", field.text() or str(Path.home()))
