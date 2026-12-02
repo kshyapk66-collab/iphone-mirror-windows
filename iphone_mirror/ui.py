@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 SHADOW = 22  # px around the phone for the drop shadow
 BAR = 40  # px above the phone for the hover bar
 BBAR = 54  # DouWan-style bottom control bar (Record / Screenshot / Settings)
-DEFAULT_ASPECT = 1179 / 2556  # iPhone portrait
+DEFAULT_ASPECT = 1920 / 1080  # landscape 16:9 — BGMI/streaming default
 
 # input mapping when iPhone control is on
 LONG_PRESS_S = 0.5  # hold at least this long without moving = long press
