@@ -103,22 +103,12 @@ def setup_recording(win):
         win.update()
 
     def toggle_obs_mode():
-        """OBS-friendly window: normal title bar instead of the frameless phone shape."""
+        """Panel is always a normal opaque window now (DouWan-style), so OBS
+        Window Capture always works — no separate OBS Mode switch needed."""
         win.obs_mode = not win.obs_mode
         win.settings["obs_mode"] = win.obs_mode
         win.settings.save()
-        flags = Qt.Window if win.obs_mode else (Qt.FramelessWindowHint | Qt.Window)
-        if win.settings.get("always_on_top", True):
-            flags |= Qt.WindowStaysOnTopHint
-        pos = win.pos()
-        win.setWindowFlags(flags)
-        win.move(pos)
-        win.show()
-        win._hint(
-            "OBS Mode on — OBS me Window Capture: 4LE Mirror"
-            if win.obs_mode
-            else "OBS Mode off"
-        )
+        win._hint("Panel hamesha OBS-ready hai" if win.obs_mode else "OBS Mode off")
 
     win.toggle_record = toggle_record
     win.toggle_obs_mode = toggle_obs_mode
