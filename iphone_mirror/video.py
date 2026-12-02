@@ -107,7 +107,12 @@ class VideoDecoder(threading.Thread):
         # keep the source aspect if the UI has not adapted yet
         if abs(tw / th - frame.width / frame.height) > 0.02:
             th = max(16, round(tw * frame.height / frame.width))
-        img = frame.reformat(width=tw, height=th, format="bgra", interpolation="AREA").to_ndarray()
+        # Texture fix: upscale (target > source) needs BICUBIC — AREA averages
+        # pixels and makes the picture soft/blocky when the window is bigger
+        # than the ~1080p AirPlay stream. Downscale still uses AREA (best).
+        upscaling = tw > frame.width or th > frame.height
+        interp = "BICUBIC" if upscaling else "AREA"
+        img = frame.reformat(width=tw, height=th, format="bgra", interpolation=interp).to_ndarray()
         img = np.ascontiguousarray(img)  # ffmpeg rows are padded; QImage wants a packed buffer
         self.on_frame(img, frame.width, frame.height)
 
