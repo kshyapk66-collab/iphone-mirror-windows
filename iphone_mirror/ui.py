@@ -436,10 +436,12 @@ class PhoneWindow(QWidget):
             f = QFont("Segoe UI", 8)
             p.setFont(f)
             p.setPen(QColor(255, 255, 255, 90))
+            foot = "PC: " + ", ".join(addrs) + "  -  iPhone and PC must be on the same Wi-Fi"
+            foot = QFontMetrics(f).elidedText(foot, Qt.ElideRight, int(rect.width() - 16))
             p.drawText(
                 QRectF(rect.x(), rect.bottom() - rect.width() * 0.16, rect.width(), 20),
                 Qt.AlignHCenter,
-                "PC: " + ", ".join(addrs) + "  -  iPhone and PC must be on the same Wi-Fi",
+                foot,
             )
 
     def _paint_airplay_glyph(self, p, rect):
@@ -655,6 +657,17 @@ class PhoneWindow(QWidget):
         p.drawRoundedRect(b, 10, 10)
         p.setPen(QPen(QColor(245, 197, 24, 110), 1))
         p.drawLine(QPointF(b.x() + 14, b.y() + 1), QPointF(b.right() - 14, b.y() + 1))
+        # Audio level meter (left end): game/mic audio aa raha hai ya nahi, ek nazar me
+        lvl = float(getattr(self, "_audio_level", 0.0) or 0.0)
+        if lvl > 0.01 and b.width() > 520:
+            mw = 64.0
+            mx = b.x() + 14
+            my = b.center().y() - 3
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 255, 255, 40))
+            p.drawRoundedRect(QRectF(mx, my, mw, 6), 3, 3)
+            p.setBrush(QColor(245, 197, 24, 220))
+            p.drawRoundedRect(QRectF(mx, my, max(4.0, mw * min(1.0, lvl)), 6), 3, 3)
         labels = {"record": "●  REC", "shot": "Screenshot", "settings": "Settings"}
         font = QFont("Segoe UI Semibold", 10)
         p.setFont(font)
@@ -687,10 +700,10 @@ class PhoneWindow(QWidget):
         p.drawRoundedRect(rect, 12, 12)
 
     def _paint_status_pill(self, p):
-        """Magic UI status pill: LIVE / Waiting / Connecting — top-left corner."""
-        if self.state == "mirroring" and not getattr(self, "recording", False):
-            return
-        rect = self.phone_rect()
+        """Magic UI status pill: LIVE / REC / Waiting / Connecting — top-left corner.
+        Pill ki width text ke hisab se banti hai, isliye lamba text cut nahi hota."""
+        if self.state == "mirroring" and getattr(self, "recording", False):
+             = self.phone_rect()
         pulse = 0.55 + 0.45 * math.sin(time.monotonic() * 4.0)
         if self.state == "mirroring":  # recording chal rahi hai
             started = getattr(self, "_rec_started", None)
@@ -700,20 +713,31 @@ class PhoneWindow(QWidget):
             else:
                 text = "●  REC"
             dot = QColor(255, 69, 58, int(255 * pulse))
+        elif self.state == "mirroring":  # live mirror, recording off — size + FPS dikhao
+        sw, sh = getattr(self, "src_size", (0, 0))
+        size = f"{sw}x{sh}  ·  " if sw and sh else ""
+        fps = f"{self.fps:.0f} fps" if self.fps else ""
+        text = f"●  LIVE  {size}{fps}".strip()
+        dot = QColor(0, 200, 83, int(255 * pulse))
         elif self.state == "connecting":
             dot, text = QColor(245, 197, 24, int(255 * pulse)), "Connecting..."
         elif self.state == "paused":
             dot, text = QColor(255, 255, 255, 200), "iPhone locked"
         else:
             dot, text = QColor(245, 197, 24, int(255 * pulse)), "Waiting for iPhone"
-        pill = QRectF(rect.x() + 12, rect.y() + 12, 168, 28)
+        font = QFont("Segoe UI Semibold", 10)
+        fm = QFontMetrics(font)
+        max_w = max(60.0, rect.width() - 24)
+        tw = min(float(fm.horizontalAdvance(text)), max_w - 46)
+        text = fm.elidedText(text, Qt.ElideRight, int(tw))
+        pill = QRectF(rect.x() + 12, rect.y() + 12, 30 + fm.horizontalAdvance(text) + 16, 28)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(0, 0, 0, 170))
         p.drawRoundedRect(pill, 14, 14)
         p.setBrush(dot)
         p.drawEllipse(QPointF(pill.x() + 18, pill.center().y()), 5, 5)
         p.setPen(QColor(255, 255, 255, 235))
-        p.setFont(QFont("Segoe UI Semibold", 10))
+        p.setFont(font)
         p.drawText(QRectF(pill.x() + 30, pill.y(), pill.width() - 36, pill.height()), Qt.AlignVCenter | Qt.AlignLeft, text)
 
     def _bottom_button(self, name):
