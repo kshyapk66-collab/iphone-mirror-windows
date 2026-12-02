@@ -160,6 +160,19 @@ class SettingsDialog(QDialog):
         subtitle = QLabel("Settings — sab kuch yahin set karo")
         subtitle.setStyleSheet("color: #9a9aa5; font-size: 12px;")
 
+        presets_label = QLabel("Streamer presets — ek tap me set karo, phir Save dabao:")
+        presets_label.setStyleSheet("color: #f5c518; font-size: 13px; font-weight: bold;")
+        preset_row = QHBoxLayout()
+        self.preset_bgmi = QPushButton("BGMI Live 1080p60")
+        self.preset_shorts = QPushButton("Shorts Vertical")
+        self.preset_best = QPushButton("Best 4K60")
+        self.preset_bgmi.clicked.connect(lambda: self._preset(3, 1, False, True))
+        self.preset_shorts.clicked.connect(lambda: self._preset(3, 0, True, False))
+        self.preset_best.clicked.connect(lambda: self._preset(4, 1, False, False))
+        preset_row.addWidget(self.preset_bgmi)
+        preset_row.addWidget(self.preset_shorts)
+        preset_row.addWidget(self.preset_best)
+
         form = QFormLayout()
 
         self.mirror = QComboBox()
@@ -167,7 +180,7 @@ class SettingsDialog(QDialog):
             self.mirror.addItem(label)
         self.mirror.setCurrentIndex(_mirror_index(self.settings))
         form.addRow("Mirror quality:", self.mirror)
-        note0 = QLabel("Live screen share ki quality — iPhone ko dobara\nconnect karne par lagegi (Screen Mirroring off/on).")
+        note0 = QLabel("Live screen share ki quality — iPhone ko dobara\nconnect karne par lagegi (Screen Mirroring off/on).\n60fps sabse smooth hai — iPhone AirPlay se 60fps se upar nahi bhejta.")
         note0.setWordWrap(True)
         form.addRow("", note0)
 
@@ -263,9 +276,17 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout()
         layout.addWidget(title)
         layout.addWidget(subtitle)
-        layout.addLayout(form)
+        layout.addWidget(presets_label)
+        layout.addLayout(preset_row)
         layout.addWidget(buttons)
         self.setLayout(layout)
+
+    def _preset(self, mirror_idx, quality_idx, vertical, auto_record):
+        """Streamer preset: mirror + recording combos ek tap me set karo."""
+        self.mirror.setCurrentIndex(mirror_idx)
+        self.quality.setCurrentIndex(quality_idx)
+        self.vertical.setChecked(vertical)
+        self.auto_record.setChecked(auto_record)
 
     def _pick_folder(self, field):
         folder = QFileDialog.getExistingDirectory(self, "Folder chuno", field.text() or str(Path.home()))
