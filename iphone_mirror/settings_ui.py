@@ -11,14 +11,20 @@ Honest limits shown in the dialog itself:
   (mouse/keyboard via WebDriverAgent); mirroring still comes over Wi-Fi.
   USB control needs iTunes + the WDA setup from control.bat first.
 """
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
+    QLineEdit,
+    QPushButton,
     QSlider,
     QVBoxLayout,
 )
@@ -40,7 +46,7 @@ MIRROR_QUALITIES = [
     ("1080p — 1920 x 1080 @ 30 fps", 1920, 1080, 30),
     ("1080p — 1920 x 1080 @ 60 fps", 1920, 1080, 60),
     ("1440p — 2560 x 1440 @ 60 fps", 2560, 1440, 60),
-  ("8K — 7680 x 4320 @ 30 fps", 7680, 4320, 30),
+    ("8K — 7680 x 4320 @ 30 fps", 7680, 4320, 30),
 ]
 
 
@@ -83,6 +89,22 @@ class SettingsDialog(QDialog):
         note0.setWordWrap(True)
         form.addRow("", note0)
 
+        self.vertical = QCheckBox("Vertical mode — 1080x1920 (Shorts live)")
+        self.vertical.setChecked(
+            int(self.settings.get("width", 1920)) == 1080
+            and int(self.settings.get("height", 1080)) == 1920
+            and int(self.settings.get("record_width", 3840)) == 1080
+            and int(self.settings.get("record_height", 2160)) == 1920
+        )
+        form.addRow("", self.vertical)
+        notev = QLabel("On ho to Mirror + Recording dono 1080x1920 @60 ho jate hain.\niPhone ko dobara connect karne par lagega.")
+        notev.setWordWrap(True)
+        form.addRow("", notev)
+
+        self.auto_record = QCheckBox("Auto-record — iPhone connect hote hi recording shuru")
+        self.auto_record.setChecked(bool(self.settings.get("auto_record", False)))
+        form.addRow("", self.auto_record)
+
         self.quality = QComboBox()
         for label, _, _, _ in QUALITIES:
             self.quality.addItem(label)
@@ -104,6 +126,24 @@ class SettingsDialog(QDialog):
                        "USB control ke liye iTunes + control.bat setup chahiye.")
         note2.setWordWrap(True)
         form.addRow("", note2)
+
+        self.shot_folder = QLineEdit(str(self.settings.get("screenshot_folder", "") or ""))
+        self.shot_folder.setPlaceholderText("Default: Pictures / 4LE Mirror")
+        shot_browse = QPushButton("Browse...")
+        shot_browse.clicked.connect(lambda: self._pick_folder(self.shot_folder))
+        shot_row = QHBoxLayout()
+        shot_row.addWidget(self.shot_folder)
+        shot_row.addWidget(shot_browse)
+        form.addRow("Screenshot folder:", shot_row)
+
+        self.rec_folder = QLineEdit(str(self.settings.get("record_folder", "") or ""))
+        self.rec_folder.setPlaceholderText("Default: Videos / 4LE Mirror")
+        rec_browse = QPushButton("Browse...")
+        rec_browse.clicked.connect(lambda: self._pick_folder(self.rec_folder))
+        rec_row = QHBoxLayout()
+        rec_row.addWidget(self.rec_folder)
+        rec_row.addWidget(rec_browse)
+        form.addRow("Recording folder:", rec_row)
 
         self.mic_slider = QSlider(Qt.Horizontal)
         self.mic_slider.setRange(0, 200)
@@ -136,15 +176,33 @@ class SettingsDialog(QDialog):
         layout.addWidget(buttons)
         self.setLayout(layout)
 
+    def _pick_folder(self, field):
+        folder = QFileDialog.getExistingDirectory(self, "Folder chuno", field.text() or str(Path.home()))
+        if folder:
+            field.setText(folder)
+
     def save(self):
-        _, mw, mh, mf = MIRROR_QUALITIES[self.mirror.currentIndex()]
-        self.settings["width"] = mw
-        self.settings["height"] = mh
-        self.settings["fps"] = mf
-        _, w, h, f = QUALITIES[self.quality.currentIndex()]
-        self.settings["record_width"] = w
-        self.settings["record_height"] = h
-        self.settings["record_fps"] = f
+        if self.vertical.isChecked():
+            # Vertical Shorts mode wins over the quality combos
+            self.settings["width"] = 1080
+            self.settings["height"] = 1920
+            self.settings["fps"] = 60
+            self.settings["record_width"] = 1080
+            self.settings["record_height"] = 1920
+            self.settings["record_fps"] = 60
+        else:
+            _, mw, mh, mf = MIRROR_QUALITIES[self.mirror.currentIndex()]
+            self.settings["width"] = mw
+            self.settings["height"] = mh
+            self.settings["fps"] = mf
+            _, w, h, f = QUALITIES[self.quality.currentIndex()]
+            self.settings["record_width"] = w
+            self.settings["record_height"] = h
+            self.settings["record_fps"] = f
+        self.settings["vertical_mode"] = self.vertical.isChecked()
+        self.settings["auto_record"] = self.auto_record.isChecked()
+        self.settings["screenshot_folder"] = self.shot_folder.text().strip()
+        self.settings["record_folder"] = self.rec_folder.text().strip()
         self.settings["connection"] = self.connection.currentData()
         self.settings["mic_volume"] = self.mic_slider.value() / 100.0
         self.settings["game_volume"] = self.game_slider.value() / 100.0
