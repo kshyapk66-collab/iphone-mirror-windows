@@ -132,7 +132,7 @@ class PhoneWindow(QWidget):
         self.settings = settings
         self.rx = receiver_ref  # set later by main
         self.ctrl = controller  # control.Controller (optional)
-        self.setWindowTitle("iPhone Mirror")
+        self.setWindowTitle("4LE Mirror")
         self.setWindowIcon(app_icon())
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMouseTracking(True)
@@ -1045,7 +1045,7 @@ class PhoneWindow(QWidget):
         try:
             arr = frame.to_ndarray(format="bgra")
             img = QImage(arr.data, arr.shape[1], arr.shape[0], arr.strides[0], QImage.Format_RGB32).copy()
-            folder = Path.home() / "Pictures" / "iPhone Mirror"
+            folder = Path.home() / "Pictures" / "4LE Mirror"
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / time.strftime("iPhone %Y-%m-%d %H-%M-%S.png")
             img.save(str(path))
