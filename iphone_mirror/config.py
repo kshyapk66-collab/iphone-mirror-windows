@@ -8,7 +8,7 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-APP_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "iPhoneMirror"
+APP_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "4LE Mirror"
 SETTINGS_FILE = APP_DIR / "settings.json"
 LOG_FILE = APP_DIR / "iphone_mirror.log"
 
@@ -21,6 +21,16 @@ DEFAULTS = {
     "fps": 60,
     "audio": True,
     "always_on_top": False,
+    # recording: quality picked in Settings (1080p60 / 4K60 / 4K30 / 8K30)
+    "record_width": 3840,
+    "record_height": 2160,
+    "record_fps": 60,
+    "mic_record": True,
+    "game_volume": 1.0,
+    "mic_volume": 1.2,
+    # connection: "wifi" (AirPlay mirror) or "usb" (iPhone control via WDA)
+    "connection": "wifi",
+    "obs_mode": False,
     # window geometry (logical pixels); 0 = automatic
     "x": None,
     "y": None,
