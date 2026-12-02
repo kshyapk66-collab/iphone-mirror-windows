@@ -7,7 +7,7 @@
 #   from iphone_mirror.__main__ import main
 # exactly like `python -m iphone_mirror`.
 # Build on Windows PC only.
-# Output: dist/iPhoneMirror/iPhoneMirror.exe (onedir, windowed, no console)
+# Output: dist/4LE Mirror/4LE Mirror.exe (onedir, windowed, no console)
 
 block_cipher = None
 
@@ -32,6 +32,8 @@ a = Analysis(
         'iphone_mirror.net',
         'iphone_mirror.pairing',
         'iphone_mirror.recorder',
+        'iphone_mirror.record_ui',
+        'iphone_mirror.settings_ui',
         'iphone_mirror.ui',
         'iphone_mirror.video',
         'PySide6.QtCore',
@@ -62,7 +64,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='iPhoneMirror',
+    name='4LE Mirror',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -83,5 +85,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='iPhoneMirror',
+    name='4LE Mirror',
 )
