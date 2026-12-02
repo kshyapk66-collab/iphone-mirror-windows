@@ -3,13 +3,16 @@
 Opened from the system-tray menu (Settings...) or with Ctrl+comma.
 No ui.py edits needed: record_ui.py wires it into the tray menu + shortcut.
 
+Magic UI theme: dark glass background, gold accents, gold gradient Save.
+
 Honest limits shown in the dialog itself:
 - 4K and 8K are UPSCALE from the ~1080p AirPlay stream. The iPhone screen
   is not native 4K or 8K, so these settings change the recording file size,
   not the iPhone's own pixels. 8K needs a fast PC or frames will drop.
 - Wi-Fi = AirPlay mirroring (the mirror itself). USB = iPhone control only
   (mouse/keyboard via WebDriverAgent); mirroring still comes over Wi-Fi.
-  USB control needs iTunes + the WDA setup from control.bat first.
+  USB control needs Apple Devices from the Microsoft Store first — without
+  it, control cannot start (no popup anymore, only a hint in the top bar).
 """
 from pathlib import Path
 
@@ -28,6 +31,79 @@ from PySide6.QtWidgets import (
     QSlider,
     QVBoxLayout,
 )
+
+MAGIC_STYLE = """
+QDialog {
+    background-color: #0b0b10;
+    color: #ffffff;
+}
+QLabel {
+    color: #e8e8e8;
+    font-size: 13px;
+}
+QComboBox {
+    background-color: #17171d;
+    color: #ffffff;
+    border: 1px solid #f5c518;
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-height: 26px;
+}
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox QAbstractItemView {
+    background-color: #17171d;
+    color: #ffffff;
+    selection-background-color: #f5c518;
+    selection-color: #000000;
+    border: 1px solid #f5c518;
+}
+QLineEdit {
+    background-color: #17171d;
+    color: #ffffff;
+    border: 1px solid #3a3a44;
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-height: 26px;
+}
+QLineEdit:focus { border: 1px solid #f5c518; }
+QPushButton {
+    background-color: #1c1c22;
+    color: #f5c518;
+    border: 1px solid #f5c518;
+    border-radius: 8px;
+    padding: 6px 14px;
+    min-height: 26px;
+}
+QPushButton:hover { background-color: #2a2a12; }
+QPushButton:pressed { background-color: #f5c518; color: #000000; }
+QPushButton#saveBtn {
+    background-color: #f5c518;
+    color: #000000;
+    border: none;
+    font-weight: bold;
+    min-width: 90px;
+}
+QPushButton#saveBtn:hover { background-color: #ffd758; }
+QPushButton#cancelBtn {
+    background-color: #1c1c22;
+    color: #ffffff;
+    border: 1px solid #3a3a44;
+}
+QCheckBox { color: #e8e8e8; spacing: 8px; }
+QCheckBox::indicator {
+    width: 18px; height: 18px;
+    border: 1px solid #f5c518; border-radius: 5px;
+    background-color: #17171d;
+}
+QCheckBox::indicator:checked { background-color: #f5c518; }
+QSlider::groove:horizontal {
+    height: 6px; background: #2a2a32; border-radius: 3px;
+}
+QSlider::handle:horizontal {
+    width: 18px; height: 18px; margin: -6px 0;
+    background: #f5c518; border-radius: 9px;
+}
+"""
 
 # label, record_width, record_height, record_fps
 QUALITIES = [
@@ -76,7 +152,13 @@ class SettingsDialog(QDialog):
         self.win = win
         self.settings = win.settings
         self.setWindowTitle("4LE Mirror — Settings")
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(460)
+        self.setStyleSheet(MAGIC_STYLE)
+
+        title = QLabel("4LE MIRROR")
+        title.setStyleSheet("color: #f5c518; font-size: 20px; font-weight: bold;")
+        subtitle = QLabel("Settings — sab kuch yahin set karo")
+        subtitle.setStyleSheet("color: #9a9aa5; font-size: 12px;")
 
         form = QFormLayout()
 
@@ -123,7 +205,8 @@ class SettingsDialog(QDialog):
         form.addRow("Connection:", self.connection)
         note2 = QLabel("USB sirf control ke liye hai (mouse/keyboard).\n"
                        "Mirror hamesha Wi-Fi AirPlay se aata hai.\n"
-                       "USB control ke liye iTunes + control.bat setup chahiye.")
+                       "USB control ke liye Apple Devices (Microsoft Store)\n"
+                       "install hona chahiye, warna control nahi chalega.")
         note2.setWordWrap(True)
         form.addRow("", note2)
 
@@ -170,8 +253,16 @@ class SettingsDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        save_btn = buttons.button(QDialogButtonBox.Save)
+        if save_btn is not None:
+            save_btn.setObjectName("saveBtn")
+        cancel_btn = buttons.button(QDialogButtonBox.Cancel)
+        if cancel_btn is not None:
+            cancel_btn.setObjectName("cancelBtn")
 
         layout = QVBoxLayout()
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
         layout.addLayout(form)
         layout.addWidget(buttons)
         self.setLayout(layout)
