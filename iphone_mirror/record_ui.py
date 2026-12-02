@@ -21,7 +21,9 @@ setup_recording(win) once after creating the window.
   OBS me: Window Capture source -> window "iPhone Mirror" select karo.
   Game Capture use mat karo — Qt window usme black dikhta hai.
 """
+import array
 import logging
+import math
 import time
 from pathlib import Path
 
@@ -34,20 +36,35 @@ from .settings_ui import open_settings
 log = logging.getLogger(__name__)
 
 
+def _pcm_level(pcm):
+    """RMS level 0..1 from int16 PCM bytes — audio aa raha hai ya nahi, ek nazar me."""
+    if not pcm:
+        return 0.0
+    a = array.array("h")
+    a.frombytes(pcm[: len(pcm) // 2 * 2])
+    if not a:
+        return 0.0
+    rms = math.sqrt(sum(x * x for x in a) / len(a)) / 32768.0
+    return min(1.0, rms * 3.0)
+
+
 def setup_recording(win):
     win.recording = False
     win.recorder = None
     win._rec_started = None  # monotonic start time, for the REC timer in the pill
     win._mic = None
     win._auto_started = False
+    win._audio_level = 0.0  # 0..1, bottom bar meter ke liye (game + mic)
     win.obs_mode = bool(win.settings.get("obs_mode", False))
 
     def on_device_audio(pcm):
         """Device (game) audio hook from Player.write — runs on the audio thread."""
+        win._audio_level = max(_pcm_level(pcm), win._audio_level * 0.92)
         if win.recording and win.recorder is not None:
             win.recorder.write_audio(pcm)
 
     def on_mic_chunk(pcm):
+        win._audio_level = max(_pcm_level(pcm), win._audio_level * 0.92)
         if win.recording and win.recorder is not None:
             win.recorder.write_audio(None, pcm)
 
