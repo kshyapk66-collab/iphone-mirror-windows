@@ -37,6 +37,7 @@ log = logging.getLogger(__name__)
 def setup_recording(win):
     win.recording = False
     win.recorder = None
+    win._rec_started = None  # monotonic start time, for the REC timer in the pill
     win._mic = None
     win._auto_started = False
     win.obs_mode = bool(win.settings.get("obs_mode", False))
@@ -53,6 +54,7 @@ def setup_recording(win):
     def toggle_record():
         if win.recording:
             win.recording = False
+            win._rec_started = None
             mic, rec = win._mic, win.recorder
             win._mic, win.recorder = None, None
             try:
@@ -91,6 +93,7 @@ def setup_recording(win):
             return
         win.recorder = rec
         win.recording = True
+        win._rec_started = time.monotonic()
         if win.settings.get("mic_record", True):
             try:
                 win._mic = MicCapture(on_mic_chunk)
