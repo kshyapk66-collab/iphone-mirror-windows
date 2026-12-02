@@ -34,10 +34,16 @@ class Recorder:
     to 48kHz AAC stereo in the file.
     """
 
-    def __init__(self, path, game_volume=1.0, mic_volume=1.2):
+    def __init__(self, path, game_volume=1.0, mic_volume=1.2,
+                 out_w=OUT_W, out_h=OUT_H, out_fps=OUT_FPS):
         self.path = str(path)
         self.game_volume = float(game_volume)
         self.mic_volume = float(mic_volume)
+        # output size/fps come from Settings (1080p / 4K / 8K). 8K and 4K are
+        # upscale from the ~1080p AirPlay stream — iPhone screen is not native 4K/8K.
+        self.out_w = int(out_w)
+        self.out_h = int(out_h)
+        self.out_fps = int(out_fps)
         self._container = None
         self._vstream = None
         self._astream = None
@@ -50,9 +56,9 @@ class Recorder:
 
     def start(self):
         self._container = av.open(self.path, mode="w")
-        self._vstream = self._container.add_stream("libx264", rate=OUT_FPS)
-        self._vstream.width = OUT_W
-        self._vstream.height = OUT_H
+        self._vstream = self._container.add_stream("libx264", rate=self.out_fps)
+        self._vstream.width = self.out_w
+        self._vstream.height = self.out_h
         self._vstream.pix_fmt = "yuv420p"
         self._vstream.options = {"crf": "20", "preset": "veryfast", "tune": "zerolatency"}
         self._astream = self._container.add_stream("aac", rate=AUDIO_RATE)
@@ -61,13 +67,13 @@ class Recorder:
         self._astream.codec_context.format = "fltp"
         self._start_time = time.monotonic()
         self._running = True
-        log.info("recording started: %s (4K upscale %dx%d @%dfps, mic+device audio)", self.path, OUT_W, OUT_H, OUT_FPS)
+        log.info("recording started: %s (%dx%d @%dfps, mic+device audio)", self.path, self.out_w, self.out_h, self.out_fps)
         return True
 
     def _video_pts(self):
         # Stable 60fps pacing: PTS from wall-clock since start, 60fps timebase.
         elapsed = time.monotonic() - self._start_time
-        return int(elapsed * OUT_FPS)
+        return int(elapsed * self.out_fps)
 
     def write_video_frame(self, bgra, w, h):
         """bgra: BGRA ndarray from the decoder. Upscales to 3840x2160."""
@@ -77,7 +83,7 @@ class Recorder:
             try:
                 frame = av.VideoFrame.from_ndarray(bgra, format="bgra")
                 # Upscale to 4K with high-quality scaling, keep aspect (letterbox handled by UI target)
-                frame = frame.reformat(width=OUT_W, height=OUT_H, format="yuv420p")
+                frame = frame.reformat(width=self.out_w, height=self.out_h, format="yuv420p")
                 pts = self._video_pts()
                 # Stable 60fps: never go backwards, repeat last frame if input is slow
                 if self._last_pts is not None and pts <= self._last_pts:
