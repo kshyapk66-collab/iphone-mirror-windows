@@ -4,10 +4,13 @@ All wiring lives here so ui.py needs no edits: __main__.py calls
 setup_recording(win) once after creating the window.
 
 - Ctrl+R toggles recording (also from the system-tray menu).
-- Recording saves one MP4 to ~/Videos/iPhone Mirror/ : 3840x2160 @60fps
-  (4K upscale from the ~1080p AirPlay stream — iPhone screen is not native 4K),
-  game/device audio + mic mixed in, game 1.0x / mic 1.2x.
+- Recording saves one MP4 to ~/Videos/4LE Mirror/ : quality comes from
+  Settings (1080p60 / 4K60 / 4K30 / 8K30 — 4K and 8K are upscale from the
+  ~1080p AirPlay stream, iPhone screen is not native 4K/8K).
+  Game/device audio + mic mixed in, volumes from Settings.
   If no mic is found, game audio still records.
+- Settings... (tray menu or Ctrl+,) opens the Settings dialog: recording
+  quality, Wi-Fi/USB connection, mic + game volume, Always on Top, OBS Mode.
 - OBS Mode (tray menu) switches the frameless phone-shaped window to a normal
   window with a title bar, so OBS Window Capture can grab it easily.
   OBS me: Window Capture source -> window "iPhone Mirror" select karo.
@@ -21,6 +24,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 
 from .recorder import MicCapture, Recorder
+from .settings_ui import open_settings
 
 log = logging.getLogger(__name__)
 
@@ -55,20 +59,23 @@ def setup_recording(win):
                     rec.stop()
             except Exception:
                 pass
-            win._hint("Recording saved — Videos / iPhone Mirror")
+            win._hint("Recording saved — Videos / 4LE Mirror")
             win.update()
             return
         if win.state != "mirroring":
             win._hint("Mirror pehle start karo, phir record karo")
             return
         try:
-            folder = Path.home() / "Videos" / "iPhone Mirror"
+            folder = Path.home() / "Videos" / "4LE Mirror"
             folder.mkdir(parents=True, exist_ok=True)
-            path = folder / time.strftime("iPhone %Y-%m-%d %H-%M-%S.mp4")
+            path = folder / time.strftime("4LE Mirror %Y-%m-%d %H-%M-%S.mp4")
             rec = Recorder(
                 str(path),
                 game_volume=float(win.settings.get("game_volume", 1.0)),
                 mic_volume=float(win.settings.get("mic_volume", 1.2)),
+                out_w=int(win.settings.get("record_width", 3840)),
+                out_h=int(win.settings.get("record_height", 2160)),
+                out_fps=int(win.settings.get("record_fps", 60)),
             )
             rec.start()
         except Exception:
@@ -83,7 +90,9 @@ def setup_recording(win):
                 win._mic.start()
             except Exception:
                 win._mic = None
-        win._hint("REC — 4K60 MP4, game + mic")
+        rw = int(win.settings.get("record_width", 3840))
+        rf = int(win.settings.get("record_fps", 60))
+        win._hint(f"REC — {rw}p{rf} MP4, game + mic")
         win.update()
 
     def toggle_obs_mode():
@@ -131,13 +140,18 @@ def setup_recording(win):
 
     win.closeEvent = close_event
 
-    # Ctrl+R shortcut + tray menu actions (no ui.py edits needed)
+    # Ctrl+R record + Ctrl+, settings shortcuts, tray menu actions (no ui.py edits needed)
     win._rec_shortcut = QShortcut(QKeySequence("Ctrl+R"), win)
     win._rec_shortcut.activated.connect(toggle_record)
+    win._settings_shortcut = QShortcut(QKeySequence("Ctrl+,"), win)
+    win._settings_shortcut.activated.connect(lambda: open_settings(win))
     tray_menu = getattr(win, "_tray_menu", None)
     if tray_menu is not None:
         tray_menu.addSeparator()
-        rec_action = QAction("Record Screen (4K60)  Ctrl+R", tray_menu)
+        settings_action = QAction("Settings...  Ctrl+,", tray_menu)
+        settings_action.triggered.connect(lambda: open_settings(win))
+        tray_menu.addAction(settings_action)
+        rec_action = QAction("Record Screen  Ctrl+R", tray_menu)
         rec_action.triggered.connect(toggle_record)
         tray_menu.addAction(rec_action)
         obs_action = QAction("OBS Mode (normal window)", tray_menu, checkable=True, checked=win.obs_mode)
