@@ -3,7 +3,7 @@
 Opened from the system-tray menu (Settings...) or with Ctrl+comma.
 No ui.py edits needed: record_ui.py wires it into the tray menu + shortcut.
 
-Magic UI theme: dark glass background, gold accents, gold gradient Save.
+Pro theme: flat dark, neutral borders, gold sirf Save / checked / focus par.
 
 Honest limits shown in the dialog itself:
 - 4K and 8K are UPSCALE from the ~1080p AirPlay stream. The iPhone screen
@@ -14,6 +14,7 @@ Honest limits shown in the dialog itself:
   USB control needs Apple Devices from the Microsoft Store first — without
   it, control cannot start (no popup anymore, only a hint in the top bar).
 """
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
@@ -35,50 +36,52 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-MAGIC_STYLE = """
+PRO_STYLE = """
 QDialog {
-    background-color: #0b0b10;
-    color: #ffffff;
+    background-color: #0e0f13;
+    color: #f2f2f2;
 }
 QLabel {
-    color: #e8e8e8;
+    color: #d7d7dc;
     font-size: 13px;
 }
 QComboBox {
-    background-color: #17171d;
-    color: #ffffff;
-    border: 1px solid #f5c518;
+    background-color: #17181d;
+    color: #f2f2f2;
+    border: 1px solid #2a2b31;
     border-radius: 8px;
     padding: 6px 10px;
     min-height: 26px;
 }
+QComboBox:hover { border: 1px solid #4a4b53; }
+QComboBox:focus { border: 1px solid #f5c518; }
 QComboBox::drop-down { border: none; width: 22px; }
 QComboBox QAbstractItemView {
-    background-color: #17171d;
-    color: #ffffff;
+    background-color: #17181d;
+    color: #f2f2f2;
     selection-background-color: #f5c518;
     selection-color: #000000;
-    border: 1px solid #f5c518;
+    border: 1px solid #2a2b31;
 }
 QLineEdit {
-    background-color: #17171d;
-    color: #ffffff;
-    border: 1px solid #3a3a44;
+    background-color: #17181d;
+    color: #f2f2f2;
+    border: 1px solid #2a2b31;
     border-radius: 8px;
     padding: 6px 10px;
     min-height: 26px;
 }
 QLineEdit:focus { border: 1px solid #f5c518; }
 QPushButton {
-    background-color: #1c1c22;
-    color: #f5c518;
-    border: 1px solid #f5c518;
+    background-color: #1e1f24;
+    color: #f2f2f2;
+    border: 1px solid #2a2b31;
     border-radius: 8px;
     padding: 6px 14px;
     min-height: 26px;
 }
-QPushButton:hover { background-color: #2a2a12; }
-QPushButton:pressed { background-color: #f5c518; color: #000000; }
+QPushButton:hover { background-color: #26272d; border: 1px solid #4a4b53; }
+QPushButton:pressed { background-color: #2e2f36; }
 QPushButton#saveBtn {
     background-color: #f5c518;
     color: #000000;
@@ -88,19 +91,19 @@ QPushButton#saveBtn {
 }
 QPushButton#saveBtn:hover { background-color: #ffd758; }
 QPushButton#cancelBtn {
-    background-color: #1c1c22;
-    color: #ffffff;
-    border: 1px solid #3a3a44;
+    background-color: #1e1f24;
+    color: #f2f2f2;
+    border: 1px solid #2a2b31;
 }
-QCheckBox { color: #e8e8e8; spacing: 8px; }
+QCheckBox { color: #d7d7dc; spacing: 8px; }
 QCheckBox::indicator {
     width: 18px; height: 18px;
-    border: 1px solid #f5c518; border-radius: 5px;
-    background-color: #17171d;
+    border: 1px solid #4a4b53; border-radius: 5px;
+    background-color: #17181d;
 }
-QCheckBox::indicator:checked { background-color: #f5c518; }
+QCheckBox::indicator:checked { background-color: #f5c518; border: 1px solid #f5c518; }
 QSlider::groove:horizontal {
-    height: 6px; background: #2a2a32; border-radius: 3px;
+    height: 6px; background: #2a2b31; border-radius: 3px;
 }
 QSlider::handle:horizontal {
     width: 18px; height: 18px; margin: -6px 0;
@@ -149,6 +152,26 @@ def _quality_index(settings):
     return 1
 
 
+def _set_autostart(enabled):
+    """Windows start hote hi 4LE Mirror chalao — registry Run key (frozen exe only)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import winreg
+        if not getattr(sys, "frozen", False):
+            return
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE)
+        if enabled:
+            winreg.SetValueEx(key, "4LE Mirror", 0, winreg.REG_SZ, sys.executable)
+        else:
+            try:
+                winreg.DeleteValue(key, "4LE Mirror")
+            except FileNotFoundError:
+                pass
+        winreg.CloseKey(key)
+    except Exception:
+        pass
+
 class SettingsDialog(QDialog):
     def __init__(self, win):
         super().__init__(win)
@@ -156,15 +179,15 @@ class SettingsDialog(QDialog):
         self.settings = win.settings
         self.setWindowTitle("4LE Mirror — Settings")
         self.setMinimumWidth(460)
-        self.setStyleSheet(MAGIC_STYLE)
+        self.setStyleSheet(PRO_STYLE)
 
         title = QLabel("4LE MIRROR")
-        title.setStyleSheet("color: #f5c518; font-size: 20px; font-weight: bold;")
+        title.setStyleSheet("color: #f2f2f2; font-size: 18px; font-weight: bold;")
         subtitle = QLabel("Settings — sab kuch yahin set karo")
         subtitle.setStyleSheet("color: #9a9aa5; font-size: 12px;")
 
         presets_label = QLabel("Streamer presets — ek tap me set karo, phir Save dabao:")
-        presets_label.setStyleSheet("color: #f5c518; font-size: 13px; font-weight: bold;")
+        presets_label.setStyleSheet("color: #9a9ca6; font-size: 12px; font-weight: bold;")
         preset_row = QHBoxLayout()
         self.preset_bgmi = QPushButton("BGMI Live 1080p60")
         self.preset_shorts = QPushButton("Shorts Vertical")
@@ -267,6 +290,14 @@ class SettingsDialog(QDialog):
         self.obs.setChecked(bool(getattr(win, "obs_mode", False)))
         form.addRow("", self.obs)
 
+        self.tray_min = QCheckBox("Close (X) karne par tray me chhupao — app band nahi hoga")
+        self.tray_min.setChecked(bool(self.settings.get("minimize_to_tray", True)))
+        form.addRow("", self.tray_min)
+
+        self.autostart = QCheckBox("Windows start hote hi 4LE Mirror chalao")
+        self.autostart.setChecked(bool(self.settings.get("start_with_windows", False)))
+        form.addRow("", self.autostart)
+
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -349,7 +380,10 @@ class SettingsDialog(QDialog):
         self.settings["mic_record"] = self.mic_on.isChecked()
         self.settings["always_on_top"] = self.top.isChecked()
         self.settings["obs_mode"] = self.obs.isChecked()
+        self.settings["minimize_to_tray"] = self.tray_min.isChecked()
+        self.settings["start_with_windows"] = self.autostart.isChecked()
         self.settings.save()
+        _set_autostart(self.autostart.isChecked())
 
         win = self.win
         # apply always-on-top immediately
