@@ -29,8 +29,10 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSlider,
     QVBoxLayout,
+    QWidget,
 )
 
 MAGIC_STYLE = """
@@ -181,7 +183,7 @@ class SettingsDialog(QDialog):
             self.mirror.addItem(label)
         self.mirror.setCurrentIndex(_mirror_index(self.settings))
         form.addRow("Mirror quality:", self.mirror)
-        note0 = QLabel("Live screen share ki quality — iPhone ko dobara\nconnect karne par lagegi (Screen Mirroring off/on).\n60fps sabse smooth hai — iPhone AirPlay se 60fps se upar nahi bhejta.")
+        note0 = QLabel("iPhone ko dobara connect karne par lagegi. 60fps sabse smooth hai — AirPlay 60fps se upar nahi bhejta.")
         note0.setWordWrap(True)
         form.addRow("", note0)
 
@@ -193,7 +195,7 @@ class SettingsDialog(QDialog):
             and int(self.settings.get("record_height", 2160)) == 1920
         )
         form.addRow("", self.vertical)
-        notev = QLabel("On ho to Mirror + Recording dono 1080x1920 @60 ho jate hain.\niPhone ko dobara connect karne par lagega.")
+        notev = QLabel("On ho to Mirror + Recording dono 1080x1920 @60 ho jate hain.")
         notev.setWordWrap(True)
         form.addRow("", notev)
 
@@ -217,10 +219,8 @@ class SettingsDialog(QDialog):
         cur = self.settings.get("connection", "wifi")
         self.connection.setCurrentIndex(1 if cur == "usb" else 0)
         form.addRow("Connection:", self.connection)
-        note2 = QLabel("USB sirf control ke liye hai (mouse/keyboard).\n"
-                       "Mirror hamesha Wi-Fi AirPlay se aata hai.\n"
-                       "USB control ke liye Apple Devices (Microsoft Store)\n"
-                       "install hona chahiye, warna control nahi chalega.")
+        note2 = QLabel("USB sirf control ke liye hai — Mirror hamesha Wi-Fi se aata hai.\n"
+                       "USB control ke liye Apple Devices install hona chahiye.")
         note2.setWordWrap(True)
         form.addRow("", note2)
         self.driver_btn = QPushButton("Apple Devices install / update karo (Microsoft Store)")
@@ -277,14 +277,32 @@ class SettingsDialog(QDialog):
         if cancel_btn is not None:
             cancel_btn.setObjectName("cancelBtn")
 
+        # Compact size: saara content ek scroll area me — dialog kabhi
+        # screen se bada nahi hoga, Save/Cancel hamesha neeche dikhenge.
+        content = QWidget()
+        content_layout = QVBoxLayout()
+        content_layout.setContentsMargins(4, 4, 4, 4)
+        content_layout.setSpacing(6)
+        content_layout.addWidget(title)
+        content_layout.addWidget(subtitle)
+        content_layout.addWidget(presets_label)
+        content_layout.addLayout(preset_row)
+        content_layout.addLayout(form)
+        content.setLayout(content_layout)
+        scroll = QScrollArea()
+        scroll.setWidget(content)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setMaximumHeight(520)
+        scroll.setStyleSheet("QScrollArea { border: none; }")
+
         layout = QVBoxLayout()
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-        layout.addWidget(presets_label)
-        layout.addLayout(preset_row)
-        layout.addLayout(form)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
+        layout.addWidget(scroll)
         layout.addWidget(buttons)
         self.setLayout(layout)
+        self.resize(480, 600)
 
     def _preset(self, mirror_idx, quality_idx, vertical, auto_record):
         """Streamer preset: mirror + recording combos ek tap me set karo."""
