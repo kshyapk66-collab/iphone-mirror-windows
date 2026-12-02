@@ -24,6 +24,8 @@ jobs:
         with:
           name: 4LE-Mirror-exe
           path: dist/4LE Mirror
+      - name: Install NSIS
+        run: choco install nsis -y
       - name: Build installer (NSIS)
         run: makensis installer.nsi
       - name: Upload installer
