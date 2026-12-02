@@ -39,6 +39,7 @@ log = logging.getLogger(__name__)
 
 SHADOW = 22  # px around the phone for the drop shadow
 BAR = 40  # px above the phone for the hover bar
+BBAR = 54  # DouWan-style bottom control bar (Record / Screenshot / Settings)
 DEFAULT_ASPECT = 1179 / 2556  # iPhone portrait
 
 # input mapping when iPhone control is on
@@ -134,7 +135,7 @@ class PhoneWindow(QWidget):
         self.ctrl = controller  # control.Controller (optional)
         self.setWindowTitle("4LE Mirror")
         self.setWindowIcon(app_icon())
-        self.setAttribute(Qt.WA_TranslucentBackground)
+        # DouWan-style panel: normal opaque window, no translucency (OBS-safe)
         self.setMouseTracking(True)
         self._apply_flags()
 
@@ -194,7 +195,8 @@ class PhoneWindow(QWidget):
 
     # ------------------------------------------------------------ geometry
     def _apply_flags(self):
-        flags = Qt.FramelessWindowHint | Qt.Window
+        # DouWan-style panel: hamesha normal window (title bar), kabhi frameless nahi
+        flags = Qt.Window
         if self.settings.get("always_on_top", True):
             flags |= Qt.WindowStaysOnTopHint
         self.setWindowFlags(flags)
@@ -213,13 +215,12 @@ class PhoneWindow(QWidget):
         return QRectF(SHADOW, SHADOW + BAR, w, h)
 
     def corner_radius(self) -> float:
-        w, h = self.phone_size()
-        return min(w, h) * 0.135
+        return 10.0  # panel corners, phone-shape round nahi
 
     def _relayout(self, keep_center=True):
         w, h = self.phone_size()
         center = self.geometry().center()
-        self.setFixedSize(w + 2 * SHADOW, h + 2 * SHADOW + BAR)
+        self.setFixedSize(w + 2 * SHADOW, h + 2 * SHADOW + BAR + BBAR)
         if keep_center:
             g = self.geometry()
             g.moveCenter(center)
@@ -242,7 +243,7 @@ class PhoneWindow(QWidget):
 
     def _toggle_size(self):
         screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
-        target = int((screen.height() - BAR - 2 * SHADOW) * (0.97 if self.aspect <= 1 else 0.55))
+        target = int((screen.height() - BAR - BBAR - 2 * SHADOW) * (0.97 if self.aspect <= 1 else 0.55))
         if abs(self.phone_h - target) < 20:
             target = int(screen.height() * 0.6)
         self.set_phone_height(target)
@@ -352,6 +353,7 @@ class PhoneWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.fillRect(self.rect(), QColor("#000000"))
         rect = self.phone_rect()
         r = self.corner_radius()
 
@@ -382,33 +384,29 @@ class PhoneWindow(QWidget):
 
         # bezel
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(255, 255, 255, 46), 1.2))
+        p.setPen(QPen(QColor(245, 197, 24, 140), 1.5))
         p.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), r, r)
         p.setPen(QPen(QColor(0, 0, 0, 120), 1))
         p.drawRoundedRect(rect.adjusted(-0.5, -0.5, 0.5, 0.5), r + 0.5, r + 0.5)
 
         if self.hover:
             self._paint_bar(p)
+        self._paint_bottom_bar(p)
         p.end()
 
     def _paint_placeholder(self, p, rect, r):
         g = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        g.setColorAt(0.0, QColor("#2b1d3f"))
-        g.setColorAt(0.55, QColor("#16131f"))
+        g.setColorAt(0.0, QColor("#3a2c05"))
+        g.setColorAt(0.55, QColor("#141310"))
         g.setColorAt(1.0, QColor("#0b0b10"))
         p.setPen(Qt.NoPen)
         p.setBrush(g)
         p.drawRoundedRect(rect, r, r)
         glow = QRadialGradient(rect.center() + QPointF(0, -rect.height() * 0.12), rect.width() * 0.6)
-        glow.setColorAt(0, QColor(140, 110, 255, 70))
-        glow.setColorAt(1, QColor(140, 110, 255, 0))
+        glow.setColorAt(0, QColor(245, 197, 24, 80))
+        glow.setColorAt(1, QColor(245, 197, 24, 0))
         p.setBrush(glow)
         p.drawRoundedRect(rect, r, r)
-
-        # dynamic island
-        iw, ih = rect.width() * 0.32, rect.width() * 0.09
-        p.setBrush(QColor("#000000"))
-        p.drawRoundedRect(QRectF(rect.center().x() - iw / 2, rect.y() + rect.width() * 0.035, iw, ih), ih / 2, ih / 2)
 
         self._paint_airplay_glyph(p, rect)
         name = self.info.get("name") or self.settings["name"]
@@ -453,7 +451,7 @@ class PhoneWindow(QWidget):
         tri.lineTo(cx - s * 0.3, cy + s * 0.45)
         tri.closeSubpath()
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, 230))
+        p.setBrush(QColor(245, 197, 24, 230))
         p.drawPath(tri)
 
     def _center_text(self, p, rect, title, sub):
@@ -620,6 +618,61 @@ class PhoneWindow(QWidget):
         p.setBrush(white if on else Qt.NoBrush)
         p.drawEllipse(QPointF(c.x(), c.y() - 1.6 * k), 3.6 * k, 3.6 * k)
         p.drawLine(QPointF(c.x(), c.y() + 2.0 * k), QPointF(c.x(), c.y() + 6.4 * k))
+
+    # ------------------------------------------------------------ DouWan-style bottom control bar
+    def _bottom_bar_rect(self) -> QRectF:
+        w, h = self.phone_size()
+        return QRectF(SHADOW, SHADOW + BAR + h + 6, w, BBAR - 12)
+
+    def _bottom_buttons(self):
+        b = self._bottom_bar_rect()
+        labels = [("record", "●  REC"), ("shot", "Screenshot"), ("settings", "Settings")]
+        bw = 118.0
+        bh = 34.0
+        total = bw * len(labels) + 12 * (len(labels) - 1)
+        x = b.center().x() - total / 2
+        y = b.center().y() - bh / 2
+        return {n: QRectF(x + i * (bw + 12), y, bw, bh) for i, (n, _) in enumerate(labels)}
+
+    def _bottom_button_at(self, pos):
+        for name, r in self._bottom_buttons().items():
+            if r.contains(pos):
+                return name
+        return None
+
+    def _paint_bottom_bar(self, p):
+        b = self._bottom_bar_rect()
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(24, 24, 28, 255))
+        p.drawRoundedRect(b, 10, 10)
+        labels = {"record": "●  REC", "shot": "Screenshot", "settings": "Settings"}
+        font = QFont("Segoe UI Semibold", 10)
+        p.setFont(font)
+        for name, r in self._bottom_buttons().items():
+            if getattr(self, "_hover_bbtn", None) == name:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(255, 255, 255, 30))
+                p.drawRoundedRect(r, 8, 8)
+            if name == "record" and getattr(self, "recording", False):
+                p.setPen(QColor(255, 69, 58, 255))
+            elif name == "record":
+                p.setPen(QColor(245, 197, 24, 255))
+            else:
+                p.setPen(QColor(255, 255, 255, 220))
+            p.drawText(r, Qt.AlignCenter, labels[name])
+
+    def _bottom_button(self, name):
+        if name == "record":
+            fn = getattr(self, "toggle_record", None)
+            if fn is not None:
+                fn()
+            else:
+                self._hint("Recording is not ready")
+        elif name == "shot":
+            self.screenshot()
+        elif name == "settings":
+            from .settings_ui import open_settings
+            open_settings(self)
 
     @staticmethod
     def _paint_hand(p, c, k, color):
@@ -852,6 +905,10 @@ class PhoneWindow(QWidget):
             if name:
                 self._button(name)
                 return
+        bname = self._bottom_button_at(pos)
+        if bname:
+            self._bottom_button(bname)
+            return
         alt = bool(e.modifiers() & Qt.AltModifier)
         if self._gestures_on() and not alt and self.phone_rect().contains(pos):
             self._gesture_begin(pos)
@@ -876,6 +933,10 @@ class PhoneWindow(QWidget):
         name = self._button_at(pos) if self.hover else None
         if name != self._hover_btn:
             self._hover_btn = name
+            self.update()
+        bname = self._bottom_button_at(pos)
+        if bname != getattr(self, "_hover_bbtn", None):
+            self._hover_bbtn = bname
             self.update()
         self._update_cursor(pos)
 
