@@ -172,9 +172,11 @@ def setup_recording(win):
     orig_close = win.closeEvent
 
     def close_event(e):
-        if win.recording:
-            toggle_record()
         orig_close(e)
+        # tray minimize ne event ignore kiya ho to recording chalti rahe —
+        # sirf asli quit par recording band karo aur file save karo
+        if e.isAccepted() and win.recording:
+            toggle_record()
 
     win.closeEvent = close_event
 

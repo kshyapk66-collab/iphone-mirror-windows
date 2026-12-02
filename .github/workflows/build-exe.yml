@@ -24,3 +24,10 @@ jobs:
         with:
           name: 4LE-Mirror-exe
           path: dist/4LE Mirror
+      - name: Build installer (NSIS)
+        run: makensis installer.nsi
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: 4LE-Mirror-Setup
+          path: 4LE-Mirror-Setup.exe

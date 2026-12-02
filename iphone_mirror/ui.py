@@ -388,28 +388,14 @@ class PhoneWindow(QWidget):
         p.end()
 
     def _paint_placeholder(self, p, rect, r):
-        g = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        g.setColorAt(0.0, QColor("#3a2c05"))
-        g.setColorAt(0.55, QColor("#141310"))
-        g.setColorAt(1.0, QColor("#0b0b10"))
+                # Pro theme: flat dark screen, halka sa vignette — koi gradient/shimmer nahi
         p.setPen(Qt.NoPen)
-        p.setBrush(g)
+        p.setBrush(QColor("#121317"))
         p.drawRoundedRect(rect, r, r)
-        glow = QRadialGradient(rect.center() + QPointF(0, -rect.height() * 0.12), rect.width() * 0.6)
-        glow.setColorAt(0, QColor(245, 197, 24, 80))
-        glow.setColorAt(1, QColor(245, 197, 24, 0))
-        p.setBrush(glow)
-        p.drawRoundedRect(rect, r, r)
-
-        # Magic UI shimmer: roshni ki patti jo screen par ghumti hai
-        t = (time.monotonic() % 4.0) / 4.0
-        sx = rect.x() - rect.width() * 0.4 + t * rect.width() * 1.8
-        shimmer = QLinearGradient(sx, rect.y(), sx + rect.width() * 0.35, rect.y())
-        shimmer.setColorAt(0.0, QColor(245, 197, 24, 0))
-        shimmer.setColorAt(0.5, QColor(245, 197, 24, 26))
-        shimmer.setColorAt(1.0, QColor(245, 197, 24, 0))
-        p.setPen(Qt.NoPen)
-        p.setBrush(shimmer)
+        vig = QRadialGradient(rect.center(), rect.width() * 0.62)
+        vig.setColorAt(0, QColor(255, 255, 255, 10))
+        vig.setColorAt(1, QColor(0, 0, 0, 60))
+        p.setBrush(vig)
         p.drawRoundedRect(rect, r, r)
 
         self._paint_airplay_glyph(p, rect)
@@ -631,7 +617,7 @@ class PhoneWindow(QWidget):
         return QRectF(SHADOW, SHADOW + BAR + h + 6, w, BBAR - 12)
 
     def _bottom_buttons(self):
-        b = self._bottom_bar_rect()
+                b = self._bottom_bar_rect()
         labels = [("record", "●  REC"), ("shot", "Screenshot"), ("settings", "Settings")]
         bw = 118.0
         bh = 34.0
@@ -648,14 +634,11 @@ class PhoneWindow(QWidget):
 
     def _paint_bottom_bar(self, p):
         b = self._bottom_bar_rect()
-        # Magic UI glass bar: dark gradient + gold top edge
-        glass = QLinearGradient(b.topLeft(), b.bottomLeft())
-        glass.setColorAt(0.0, QColor(38, 32, 12, 255))
-        glass.setColorAt(1.0, QColor(16, 16, 20, 255))
+        # Pro theme: flat bar, 1px top border — saaf, professional look
         p.setPen(Qt.NoPen)
-        p.setBrush(glass)
+        p.setBrush(QColor(23, 24, 29, 255))
         p.drawRoundedRect(b, 10, 10)
-        p.setPen(QPen(QColor(245, 197, 24, 110), 1))
+        p.setPen(QPen(QColor(42, 43, 49, 255), 1))
         p.drawLine(QPointF(b.x() + 14, b.y() + 1), QPointF(b.right() - 14, b.y() + 1))
         # Audio level meter (left end): game/mic audio aa raha hai ya nahi, ek nazar me
         lvl = float(getattr(self, "_audio_level", 0.0) or 0.0)
@@ -674,7 +657,7 @@ class PhoneWindow(QWidget):
         for name, r in self._bottom_buttons().items():
             if getattr(self, "_hover_bbtn", None) == name:
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(245, 197, 24, 45))
+                p.setBrush(QColor(255, 255, 255, 16))
                 p.drawRoundedRect(r, 8, 8)
             if name == "record" and getattr(self, "recording", False):
                 pulse = 150 + int(105 * math.sin(time.monotonic() * 5.0))
@@ -686,18 +669,11 @@ class PhoneWindow(QWidget):
             p.drawText(r, Qt.AlignCenter, labels[name])
 
     def _paint_magic_frame(self, p):
-        """Magic UI: animated gold gradient border + soft glow around the panel."""
-        t = (time.monotonic() % 4.0) / 4.0
+        """Pro theme: clean 1px border, no animated gradient — ekdum saaf look."""
         rect = QRectF(1.5, 1.5, self.width() - 3, self.height() - 3)
-        grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        grad.setColorAt(0.0, QColor(184, 134, 11, 220))
-        grad.setColorAt(t, QColor(255, 223, 88, 255))
-        grad.setColorAt(1.0, QColor(184, 134, 11, 220))
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(245, 197, 24, 40), 6))
-        p.drawRoundedRect(rect, 12, 12)
-        p.setPen(QPen(grad, 2.5))
-        p.drawRoundedRect(rect, 12, 12)
+        p.setPen(QPen(QColor(42, 43, 49, 255), 1))
+        p.drawRoundedRect(rect, 10, 10)
 
     def _paint_status_pill(self, p):
         """Magic UI status pill: LIVE / REC / Waiting / Connecting — top-left corner.
@@ -730,8 +706,8 @@ class PhoneWindow(QWidget):
         tw = min(float(fm.horizontalAdvance(text)), max_w - 46)
         text = fm.elidedText(text, Qt.ElideRight, int(tw))
         pill = QRectF(rect.x() + 12, rect.y() + 12, 30 + fm.horizontalAdvance(text) + 16, 28)
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(0, 0, 0, 170))
+                p.setPen(QPen(QColor(42, 43, 49, 255), 1))
+        p.setBrush(QColor(23, 24, 29, 235))
         p.drawRoundedRect(pill, 14, 14)
         p.setBrush(dot)
         p.drawEllipse(QPointF(pill.x() + 18, pill.center().y()), 5, 5)
@@ -793,7 +769,7 @@ class PhoneWindow(QWidget):
 
     # ------------------------------------------------------------ animation
     def _needs_anim(self):
-        # Magic UI: gold border + LIVE dot + shimmer hamesha animate karte hain
+        # Pro theme: LIVE/REC dot + timer animate karte hain
         return True
 
     def _update_anim(self):
@@ -1206,17 +1182,23 @@ class PhoneWindow(QWidget):
 
     def closeEvent(self, e):
         self._save_pos()
-        super().closeEvent(e)
+        if not getattr(self, "_quitting", False) and self.settings.get("minimize_to_tray", True) and QSystemTrayIcon.isSystemTrayAvailable():
+            e.ignore()
+            self.hide()
+            if getattr(self, "_tray", None) is not None:
+                self._tray.showMessage("4LE Mirror", "App tray me chal raha hai — band karne ke liye tray icon par right-click > Quit.", QSystemTrayIcon.Information, 4000)
+        else:
+            super().closeEvent(e)
 
     # ------------------------------------------------------------ tray
     def _setup_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         tray = QSystemTrayIcon(app_icon(), self)
-        tray.setToolTip("iPhone Mirror")
+        tray.setToolTip("4LE Mirror")
         menu = QMenu()
         menu.addAction("Show Window", self._show_front)
-        menu.addAction("Quit", QApplication.quit)
+        menu.addAction("Quit", self._quit_app)
         tray.setContextMenu(menu)
         tray.activated.connect(lambda reason: self._show_front() if reason == QSystemTrayIcon.Trigger else None)
         tray.show()
@@ -1227,3 +1209,7 @@ class PhoneWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def _quit_app(self):
+        self._quitting = True
+        self.close()
