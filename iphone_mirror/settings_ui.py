@@ -178,7 +178,7 @@ class SettingsDialog(QDialog):
         self.win = win
         self.settings = win.settings
         self.setWindowTitle("4LE Mirror — Settings")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(540)
         self.setStyleSheet(PRO_STYLE)
 
         title = QLabel("4LE MIRROR")
@@ -324,7 +324,7 @@ class SettingsDialog(QDialog):
         scroll.setWidget(content)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setMaximumHeight(520)
+        scroll.setMaximumHeight(560)
         scroll.setStyleSheet("QScrollArea { border: none; }")
 
         layout = QVBoxLayout()
@@ -333,7 +333,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(scroll)
         layout.addWidget(buttons)
         self.setLayout(layout)
-        self.resize(480, 600)
+        self.resize(540, 620)
 
     def _preset(self, mirror_idx, quality_idx, vertical, auto_record):
         """Streamer preset: mirror + recording combos ek tap me set karo."""

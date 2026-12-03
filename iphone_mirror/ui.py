@@ -388,7 +388,9 @@ class PhoneWindow(QWidget):
         p.end()
 
     def _paint_placeholder(self, p, rect, r):
-                # Pro theme: flat dark screen, halka sa vignette — koi gradient/shimmer nahi
+        # Premium waiting screen: flat dark, stacked layout — glyph, title,
+        # sub, phir footer. Sab kuch measure karke draw hota hai, isliye
+        # text kabhi ek dusre se takrayega nahi.
         p.setPen(Qt.NoPen)
         p.setBrush(QColor("#121317"))
         p.drawRoundedRect(rect, r, r)
@@ -398,7 +400,6 @@ class PhoneWindow(QWidget):
         p.setBrush(vig)
         p.drawRoundedRect(rect, r, r)
 
-        self._paint_airplay_glyph(p, rect)
         name = self.info.get("name") or self.settings["name"]
         if self.state == "starting":
             title, sub = "Starting...", "Preparing the AirPlay receiver"
@@ -406,16 +407,46 @@ class PhoneWindow(QWidget):
             title, sub = "Connecting...", f"{self.client or 'iPhone'} is starting Screen Mirroring"
         elif self.state == "decrypt_error":
             title = "Could not decrypt the video"
-            sub = (
-                "Stop Screen Mirroring and connect again. If it keeps happening, "
-                "send the log (right-click > Open Log)."
-            )
+            sub = ("Stop Screen Mirroring and connect again. If it keeps happening, send the log (right-click > Open Log).")
         elif self.state == "error":
             title, sub = "Error", self.info.get("message", "")
         else:
             title = "Waiting for iPhone"
             sub = f'On your iPhone open Control Center > Screen Mirroring and choose "{name}"'
-        self._center_text(p, rect, title, sub)
+
+        zone = QRectF(rect.x(), rect.y(), rect.width(), rect.height() - 46)
+        s = min(zone.width(), zone.height()) * 0.30
+        tf = QFont("Segoe UI Semibold", max(13, int(zone.height() * 0.055)))
+        sf = QFont("Segoe UI", max(10, int(zone.height() * 0.030)))
+        tfm = QFontMetrics(tf)
+        sfm = QFontMetrics(sf)
+        sub_w = zone.width() * 0.78
+        sub_h = sfm.boundingRect(0, 0, int(sub_w), int(zone.height()), Qt.AlignHCenter | Qt.TextWordWrap, sub).height()
+        gap1 = max(10.0, zone.height() * 0.04)
+        gap2 = max(6.0, zone.height() * 0.02)
+        total = s + gap1 + tfm.height() + gap2 + sub_h
+        y = zone.center().y() - total / 2
+        cx = zone.center().x()
+        cy = y + s / 2
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor(255, 255, 255, 200), max(1.5, s * 0.05), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawRoundedRect(QRectF(cx - s * 0.62, cy - s * 0.5, s * 1.24, s * 0.75), s * 0.08, s * 0.08)
+        tri = QPainterPath()
+        tri.moveTo(cx, cy + s * 0.05)
+        tri.lineTo(cx + s * 0.3, cy + s * 0.45)
+        tri.lineTo(cx - s * 0.3, cy + s * 0.45)
+        tri.closeSubpath()
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(245, 197, 24, 230))
+        p.drawPath(tri)
+        y += s + gap1
+        p.setFont(tf)
+        p.setPen(QColor(255, 255, 255, 240))
+        p.drawText(QRectF(zone.x() + zone.width() * 0.08, y, zone.width() * 0.84, tfm.height() + 4), Qt.AlignHCenter | Qt.AlignTop, title)
+        y += tfm.height() + gap2
+        p.setFont(sf)
+        p.setPen(QColor(255, 255, 255, 170))
+        p.drawText(QRectF(zone.x() + (zone.width() - sub_w) / 2, y, sub_w, sub_h + 4), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, sub)
 
         addrs = self.info.get("addresses") or []
         if addrs:
@@ -424,12 +455,7 @@ class PhoneWindow(QWidget):
             p.setPen(QColor(255, 255, 255, 90))
             foot = "PC: " + ", ".join(addrs) + "  -  iPhone and PC must be on the same Wi-Fi"
             foot = QFontMetrics(f).elidedText(foot, Qt.ElideRight, int(rect.width() - 16))
-            p.drawText(
-                QRectF(rect.x(), rect.bottom() - rect.width() * 0.16, rect.width(), 20),
-                Qt.AlignHCenter,
-                foot,
-            )
-
+            p.drawText(QRectF(rect.x(), rect.bottom() - 26, rect.width(), 20), Qt.AlignHCenter, foot)
     def _paint_airplay_glyph(self, p, rect):
         s = rect.width() * 0.2
         cx, cy = rect.center().x(), rect.y() + rect.height() * 0.36
@@ -655,10 +681,15 @@ class PhoneWindow(QWidget):
         font = QFont("Segoe UI Semibold", 10)
         p.setFont(font)
         for name, r in self._bottom_buttons().items():
-            if getattr(self, "_hover_bbtn", None) == name:
-                p.setPen(Qt.NoPen)
-                p.setBrush(QColor(255, 255, 255, 16))
-                p.drawRoundedRect(r, 8, 8)
+            # har button ka apna proper background — khaali text nahi
+            p.setPen(QPen(QColor(46, 47, 54, 255), 1))
+            if name == "record" and getattr(self, "recording", False):
+                p.setBrush(QColor(120, 20, 16, 255))
+            elif getattr(self, "_hover_bbtn", None) == name:
+                p.setBrush(QColor(38, 39, 46, 255))
+            else:
+                p.setBrush(QColor(30, 31, 36, 255))
+            p.drawRoundedRect(r, 8, 8)
             if name == "record" and getattr(self, "recording", False):
                 pulse = 150 + int(105 * math.sin(time.monotonic() * 5.0))
                 p.setPen(QColor(255, 69, 58, pulse))
