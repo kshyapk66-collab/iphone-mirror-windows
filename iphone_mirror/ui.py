@@ -1274,10 +1274,10 @@ class PhoneWindow(QWidget):
         self.activateWindow()
 
     def _toggle_fullscreen(self):
-    if self.isFullScreen():
-        self.showNormal()
-    else:
-        self.showFullScreen()
+        if self.isFullScreen():
+            self.showNormal()
+        else:
+            self.showFullScreen()
 
     def _quit_app(self):
         self._quitting = True
