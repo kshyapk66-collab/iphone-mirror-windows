@@ -214,7 +214,7 @@ class PhoneWindow(QWidget):
         else:  # landscape
             w = avail_w
             h = round(w / self.aspect)
-                if h > avail_h:
+            if h > avail_h:
                 h = avail_h
             w = round(h * self.aspect)
         return w, h
