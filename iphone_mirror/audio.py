@@ -25,8 +25,8 @@ CODECS = {
 class Player:
     """Small jitter buffer in front of a sounddevice output stream."""
 
-    PREBUFFER = int(RATE * 0.05)  # low lag: start playing sooner
-    MAX_BUFFER = int(RATE * 0.20)  # low lag: drop old audio sooner
+        PREBUFFER = int(RATE * 0.15)  # smooth audio: Wi-Fi jitter absorb karo, cut nahi hoga
+        MAX_BUFFER = int(RATE * 0.60)  # smooth audio: 600ms tak buffer, burst aane par bhi cut nahi
 
     def __init__(self):
         self._chunks = collections.deque()
@@ -41,7 +41,7 @@ class Player:
             import sounddevice as sd
 
             self._stream = sd.OutputStream(
-                samplerate=RATE, channels=2, dtype="int16", latency="low", callback=self._callback
+                                samplerate=RATE, channels=2, dtype="int16", latency="high", callback=self._callback
             )
             self._stream.start()
         except Exception as e:
