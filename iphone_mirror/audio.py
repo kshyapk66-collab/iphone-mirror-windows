@@ -25,8 +25,8 @@ CODECS = {
 class Player:
     """Small jitter buffer in front of a sounddevice output stream."""
 
-        PREBUFFER = int(RATE * 0.15)  # smooth audio: Wi-Fi jitter absorb karo, cut nahi hoga
-        MAX_BUFFER = int(RATE * 0.60)  # smooth audio: 600ms tak buffer, burst aane par bhi cut nahi
+    PREBUFFER = int(RATE * 0.15)  # smooth audio: Wi-Fi jitter absorb karo, cut nahi hoga
+    MAX_BUFFER = int(RATE * 0.60)  # smooth audio: 600ms tak buffer, burst aane par bhi cut nahi
 
     def __init__(self):
         self._chunks = collections.deque()
