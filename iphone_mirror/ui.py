@@ -201,29 +201,50 @@ class PhoneWindow(QWidget):
         self.setWindowFlags(flags)
 
     def phone_size(self):
-        if self.aspect <= 1:  # portrait: height is the reference
-            h = self.phone_h
+        # Window ke size ke hisab se fit hota hai — maximize/fullscreen
+        # par bhi phone ka aspect bana rehta hai.
+        avail_w = max(50, self.width() - 2 * SHADOW)
+        avail_h = max(50, self.height() - (2 * SHADOW + BAR + BBAR))
+        if self.aspect <= 1:  # portrait
+            h = avail_h
             w = round(h * self.aspect)
-        else:  # landscape: keep the same long side
-            w = self.phone_h
+            if w > avail_w:
+                w = avail_w
+                h = round(w / self.aspect)
+        else:  # landscape
+            w = avail_w
             h = round(w / self.aspect)
+                if h > avail_h:
+                h = avail_h
+            w = round(h * self.aspect)
         return w, h
 
     def phone_rect(self) -> QRectF:
         w, h = self.phone_size()
-        return QRectF(SHADOW, SHADOW + BAR, w, h)
+        x = SHADOW + max(0, (self.width() - 2 * SHADOW - w)) / 2
+        y = SHADOW + BAR + max(0, (self.height() - (2 * SHADOW + BAR + BBAR) - h)) / 2
+        return QRectF(x, y, w, h)
 
     def corner_radius(self) -> float:
         return 10.0  # panel corners, phone-shape round nahi
 
     def _relayout(self, keep_center=True):
-        w, h = self.phone_size()
+        # Window ab fixed-size nahi hai — maximize, fullscreen aur chhota
+        # karna sab kaam karta hai. Ideal size phone_h se banta hai.
         center = self.geometry().center()
-        self.setFixedSize(w + 2 * SHADOW, h + 2 * SHADOW + BAR + BBAR)
-        if keep_center:
-            g = self.geometry()
-            g.moveCenter(center)
-            self.move(g.topLeft())
+        if self.aspect <= 1:
+            h = self.phone_h
+            w = round(h * self.aspect)
+        else:
+                w = self.phone_h
+                h = round(w / self.aspect)
+        self.setMinimumSize(400, 320)
+        if not self.isMaximized() and not self.isFullScreen():
+            self.resize(w + 2 * SHADOW, h + 2 * SHADOW + BAR + BBAR)
+            if keep_center:
+                g = self.geometry()
+                g.moveCenter(center)
+                self.move(g.topLeft())
         self._update_target()
         self.update()
 
@@ -233,6 +254,11 @@ class PhoneWindow(QWidget):
         w, h = self.phone_size()
         dpr = self.devicePixelRatioF()
         self.rx.decoder.target = (round(w * dpr), round(h * dpr))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._update_target()
+        self.update()
 
     def set_phone_height(self, h):
         screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
@@ -639,8 +665,8 @@ class PhoneWindow(QWidget):
 
     # ------------------------------------------------------------ DouWan-style bottom control bar
     def _bottom_bar_rect(self) -> QRectF:
-        w, h = self.phone_size()
-        return QRectF(SHADOW, SHADOW + BAR + h + 6, w, BBAR - 12)
+        r = self.phone_rect()
+        return QRectF(r.x(), r.bottom() + 6, r.width(), BBAR - 12)
 
     def _bottom_buttons(self):
         b = self._bottom_bar_rect()
@@ -719,12 +745,8 @@ class PhoneWindow(QWidget):
             else:
                 text = "●  REC"
             dot = QColor(255, 69, 58, int(255 * pulse))
-        elif self.state == "mirroring":  # live mirror, recording off — size + FPS dikhao
-            sw, sh = getattr(self, "src_size", (0, 0))
-            size = f"{sw}x{sh}  ·  " if sw and sh else ""
-            fps = f"{self.fps:.0f} fps" if self.fps else ""
-            text = f"●  LIVE  {size}{fps}".strip()
-            dot = QColor(0, 200, 83, int(255 * pulse))
+        elif self.state == "mirroring":  # plain live mirror — koi pill nahi, screen saaf rakho
+            return
         elif self.state == "connecting":
             dot, text = QColor(245, 197, 24, int(255 * pulse)), "Connecting..."
         elif self.state == "paused":
@@ -1074,6 +1096,15 @@ class PhoneWindow(QWidget):
             self._wheel_acc += dy / 120  # > 0: wheel rotated away from the user
 
     def keyPressEvent(self, e):
+        if e.key() == Qt.Key_F11:
+            if self.isFullScreen():
+                self.showNormal()
+            else:
+                self.showFullScreen()
+        return
+        if e.key() == Qt.Key_Escape and self.isFullScreen():
+            self.showNormal()
+        return
         mods = e.modifiers()
         if (mods & Qt.ControlModifier) and not (mods & Qt.AltModifier):
             rep = e.isAutoRepeat()
@@ -1229,6 +1260,7 @@ class PhoneWindow(QWidget):
         tray.setToolTip("4LE Mirror")
         menu = QMenu()
         menu.addAction("Show Window", self._show_front)
+        menu.addAction("Fullscreen (F11)", self._toggle_fullscreen)
         menu.addAction("Quit", self._quit_app)
         tray.setContextMenu(menu)
         tray.activated.connect(lambda reason: self._show_front() if reason == QSystemTrayIcon.Trigger else None)
@@ -1240,6 +1272,12 @@ class PhoneWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+def _toggle_fullscreen(self):
+    if self.isFullScreen():
+        self.showNormal()
+    else:
+        self.showFullScreen()
 
     def _quit_app(self):
         self._quitting = True
