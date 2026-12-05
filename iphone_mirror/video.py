@@ -46,9 +46,10 @@ def avcc_to_annexb(data: bytes):
 class VideoDecoder(threading.Thread):
     """Decodes Annex-B access units; hands the newest frame (BGRA ndarray) to on_frame."""
 
-    def __init__(self, on_frame):
+    def __init__(self, on_frame, codec="h264"):
         super().__init__(name="video-decoder", daemon=True)
         self.on_frame = on_frame
+        self.codec = codec  # "h264" (AirPlay) or "hevc" (USB CoreDevice)
         self.q = queue.Queue(maxsize=48)  # low lag: 48 frames (~0.8s), stale frames drop fast
         self.target = None  # (w, h) in device pixels, set by the UI
         self.last_frame = None  # full-resolution av.VideoFrame (for screenshots)
@@ -69,7 +70,7 @@ class VideoDecoder(threading.Thread):
         self.submit(b"")
 
     def _new_codec(self):
-        c = av.CodecContext.create("h264", "r")
+        c = av.CodecContext.create(self.codec, "r")
         try:
             c.thread_type = "SLICE"  # no frame-threading delay
         except Exception:
@@ -107,11 +108,12 @@ class VideoDecoder(threading.Thread):
         # keep the source aspect if the UI has not adapted yet
         if abs(tw / th - frame.width / frame.height) > 0.02:
             th = max(16, round(tw * frame.height / frame.width))
-        # Texture fix: upscale (target > source) needs BICUBIC — AREA averages
-        # pixels and makes the picture soft/blocky when the window is bigger
-        # than the ~1080p AirPlay stream. Downscale still uses AREA (best).
+        # Texture fix: upscale (target > source) needs LANCZOS — the sharpest
+        # libswscale filter; BICUBIC is softer and AREA averages pixels and
+        # makes the picture soft/blocky when the window is bigger than the
+        # ~1080p AirPlay stream. Downscale still uses AREA (best).
         upscaling = tw > frame.width or th > frame.height
-        interp = "BICUBIC" if upscaling else "AREA"
+        interp = "LANCZOS" if upscaling else "AREA"
         img = frame.reformat(width=tw, height=th, format="bgra", interpolation=interp).to_ndarray()
         img = np.ascontiguousarray(img)  # ffmpeg rows are padded; QImage wants a packed buffer
         self.on_frame(img, frame.width, frame.height)
