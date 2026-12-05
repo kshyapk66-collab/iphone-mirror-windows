@@ -280,7 +280,7 @@ class SettingsDialog(QDialog):
 
         self.connection = QComboBox()
         self.connection.addItem("Wi-Fi — AirPlay mirror", "wifi")
-                self.connection.addItem("USB — wire mirror + control", "usb")
+        self.connection.addItem("USB — wire mirror + control", "usb")
         cur = self.settings.get("connection", "wifi")
         self.connection.setCurrentIndex(1 if cur == "usb" else 0)
         form.addRow("Connection:", self.connection)
