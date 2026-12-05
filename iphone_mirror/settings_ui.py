@@ -284,13 +284,13 @@ class SettingsDialog(QDialog):
         cur = self.settings.get("connection", "wifi")
         self.connection.setCurrentIndex(1 if cur == "usb" else 0)
         form.addRow("Connection:", self.connection)
-                note2 = QLabel("USB: wire se mirror aata hai — Developer Mode + Trust chahiye (neeche USB check dekho).\n"
+        note2 = QLabel("USB: wire se mirror aata hai — Developer Mode + Trust chahiye (neeche USB check dekho).\n"
                        "Wi-Fi: AirPlay mirror — iPhone aur PC same Wi-Fi par hone chahiye.\n"
                        "USB control (mouse/keyboard) ke liye Apple Devices install hona chahiye.\n"
                        "Connection badalne ke baad app restart karo — mirror source startup par chunta hai.")
         note2.setWordWrap(True)
         form.addRow("", note2)
-                self.driver_btn = QPushButton("Apple Devices install / update karo (Microsoft Store)")
+        self.driver_btn = QPushButton("Apple Devices install / update karo (Microsoft Store)")
         self.driver_btn.clicked.connect(self._open_driver_store)
         form.addRow("", self.driver_btn)
 
