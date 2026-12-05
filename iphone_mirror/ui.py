@@ -376,7 +376,7 @@ class PhoneWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-                p.fillRect(self.rect(), QColor(BG))
+        p.fillRect(self.rect(), QColor(BG))
         rect = self.phone_rect()
         r = self.corner_radius()
 
