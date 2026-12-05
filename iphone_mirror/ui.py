@@ -405,12 +405,12 @@ class PhoneWindow(QWidget):
 
         self._paint_touches(p, rect, r)
 
-                # bezel — flat 1px neutral border, no gold ring, no glow
+        # bezel — flat 1px neutral border, no gold ring, no glow
         p.setBrush(Qt.NoBrush)
         p.setPen(QPen(QColor(BORDER), 1))
         p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), r, r)
 
-                self._paint_status_strip(p)
+        self._paint_status_strip(p)
         self._paint_bottom_bar(p)
         self._paint_magic_frame(p)
         self._paint_status_pill(p)
@@ -420,7 +420,7 @@ class PhoneWindow(QWidget):
         # Premium waiting screen: flat dark, stacked layout — glyph, title,
         # sub, phir footer. Sab kuch measure karke draw hota hai, isliye
         # text kabhi ek dusre se takrayega nahi.
-                # Flat waiting panel: #17181D + 1px #2A2B31 border, no radial vignette.
+        # Flat waiting panel: #17181D + 1px #2A2B31 border, no radial vignette.
         p.setPen(QPen(QColor(BORDER), 1))
         p.setBrush(QColor(PANEL))
         p.drawRoundedRect(rect, r, r)
@@ -477,7 +477,7 @@ class PhoneWindow(QWidget):
         if addrs:
             f = QFont("Segoe UI", 8)
             p.setFont(f)
-                        p.setPen(QColor("#9a9aa5"))
+            p.setPen(QColor("#9a9aa5"))
             foot = "PC: " + ", ".join(addrs) + "  -  iPhone and PC must be on the same Wi-Fi"
             foot = QFontMetrics(f).elidedText(foot, Qt.ElideRight, int(rect.width() - 16))
             p.drawText(QRectF(rect.x(), rect.bottom() - 26, rect.width(), 20), Qt.AlignHCenter, foot)
@@ -899,8 +899,7 @@ class PhoneWindow(QWidget):
         Mirror source (USB wire vs Wi-Fi AirPlay) __main__ me startup par
         settings["connection"] se chunta hai (Part 2 wiring) — yahan dobara
         start nahi hota. Ye selector sirf settings value likhta hai aur WDA
-        control ko on/off karta hai, bilkul Settings dialog ke save() jaisa.
-        """
+        control ko on/off karta hai, bilkul Settings dialog ke save()        """
                 want = "usb" if want_usb else "wifi"
         if self.settings.get("connection") != want:
             self.settings["connection"] = want
@@ -1128,7 +1127,7 @@ class PhoneWindow(QWidget):
 
     def event(self, e):
         if e.type() == QEvent.ToolTip:
-                        name = self._button_at(QPointF(e.pos()))
+            name = self._button_at(QPointF(e.pos()))
             if name:
                 QToolTip.showText(e.globalPos(), self._button_tip(name), self)
             else:
@@ -1150,7 +1149,7 @@ class PhoneWindow(QWidget):
         if e.button() != Qt.LeftButton:
             return
         pos = e.position()
-                name = self._button_at(pos)
+        name = self._button_at(pos)
         if name:
             self._button(name)
             return
@@ -1179,7 +1178,7 @@ class PhoneWindow(QWidget):
         if self.drag_offset is not None and e.buttons() & Qt.LeftButton:
             self.move(e.globalPosition().toPoint() - self.drag_offset)
             return
-                name = self._button_at(pos)
+        name = self._button_at(pos)
         if name != self._hover_btn:
             self._hover_btn = name
             self.update()
