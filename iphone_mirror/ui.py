@@ -899,8 +899,9 @@ class PhoneWindow(QWidget):
         Mirror source (USB wire vs Wi-Fi AirPlay) __main__ me startup par
         settings["connection"] se chunta hai (Part 2 wiring) — yahan dobara
         start nahi hota. Ye selector sirf settings value likhta hai aur WDA
-        control ko on/off karta hai, bilkul Settings dialog ke save()        """
-                want = "usb" if want_usb else "wifi"
+        control ko on/off karta hai, bilkul Settings dialog ke save() jaisa.
+        """
+        want = "usb" if want_usb else "wifi"
         if self.settings.get("connection") != want:
             self.settings["connection"] = want
             self.settings.save()
