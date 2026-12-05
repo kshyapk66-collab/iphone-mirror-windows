@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -109,6 +110,22 @@ QSlider::handle:horizontal {
     width: 18px; height: 18px; margin: -6px 0;
     background: #f5c518; border-radius: 9px;
 }
+QGroupBox {
+    background-color: #17181d;
+    color: #f2f2f2;
+    border: 1px solid #2a2b31;
+    border-radius: 8px;
+    margin-top: 10px;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: bold;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 4px;
+    color: #d7d7dc;
+}
 """
 
 # label, record_width, record_height, record_fps
@@ -150,6 +167,31 @@ def _quality_index(settings):
         if (qw, qh, qf) == (w, h, f):
             return i
     return 1
+
+
+def _preflight_text(result):
+    """preflight() ka return (bool / dict / str / list / None) -> ek status line.
+
+    Part 1 ka exact return shape is waqt is file ko nahi pata, isliye har
+    shape handle hota hai: bool seedha ready/not-ready, dict se device/ios/
+    developer_mode/ddi/trust/error lines, list join, baaki str().
+    """
+    if result is None:
+        return "USB check: koi result nahi mila."
+    if isinstance(result, bool):
+        return ("USB ready — iPhone wire se connect hai." if result
+                else "USB not ready — iPhone wire se connect karo, Developer Mode + Trust on karo.")
+    if isinstance(result, dict):
+        ok = result.get("ok", result.get("available", result.get("ready")))
+        lines = []
+        for key in ("device", "name", "ios", "developer_mode", "ddi", "trust", "error", "message", "detail"):
+            if result.get(key) not in (None, ""):
+                lines.append(f"{key}: {result[key]}")
+        head = "USB ready." if ok else ("USB not ready." if ok is False else "USB check:")
+        return head + (" " + "  \u00b7  ".join(lines) if lines else "")
+    if isinstance(result, (list, tuple)):
+        return "  \u00b7  ".join(str(x) for x in result) or "USB check: khaali result."
+    return str(result)
 
 
 def _set_autostart(enabled):
@@ -238,17 +280,33 @@ class SettingsDialog(QDialog):
 
         self.connection = QComboBox()
         self.connection.addItem("Wi-Fi — AirPlay mirror", "wifi")
-        self.connection.addItem("USB — iPhone control (WDA)", "usb")
+                self.connection.addItem("USB — wire mirror + control", "usb")
         cur = self.settings.get("connection", "wifi")
         self.connection.setCurrentIndex(1 if cur == "usb" else 0)
         form.addRow("Connection:", self.connection)
-        note2 = QLabel("USB sirf control ke liye hai — Mirror hamesha Wi-Fi se aata hai.\n"
-                       "USB control ke liye Apple Devices install hona chahiye.")
+                note2 = QLabel("USB: wire se mirror aata hai — Developer Mode + Trust chahiye (neeche USB check dekho).\n"
+                       "Wi-Fi: AirPlay mirror — iPhone aur PC same Wi-Fi par hone chahiye.\n"
+                       "USB control (mouse/keyboard) ke liye Apple Devices install hona chahiye.\n"
+                       "Connection badalne ke baad app restart karo — mirror source startup par chunta hai.")
         note2.setWordWrap(True)
         form.addRow("", note2)
-        self.driver_btn = QPushButton("Apple Devices install / update karo (Microsoft Store)")
+                self.driver_btn = QPushButton("Apple Devices install / update karo (Microsoft Store)")
         self.driver_btn.clicked.connect(self._open_driver_store)
         form.addRow("", self.driver_btn)
+
+        # USB pre-flight (Part 1 usb_video.UsbMirror.preflight, guarded):
+        # module missing/broken ho to 'USB check unavailable' dikhta hai,
+        # dialog kabhi crash nahi karta.
+        self.usb_box = QGroupBox("USB check — wire mirror se pehle")
+        usb_layout = QVBoxLayout()
+        self.usb_status = QLabel("Abhi check nahi hua — 'USB check karo' dabao.")
+        self.usb_status.setWordWrap(True)
+        self.usb_check_btn = QPushButton("USB check karo")
+        self.usb_check_btn.clicked.connect(self._run_usb_preflight)
+        usb_layout.addWidget(self.usb_status)
+        usb_layout.addWidget(self.usb_check_btn)
+        self.usb_box.setLayout(usb_layout)
+        form.addRow("", self.usb_box)
 
         self.shot_folder = QLineEdit(str(self.settings.get("screenshot_folder", "") or ""))
         self.shot_folder.setPlaceholderText("Default: Pictures / 4LE Mirror")
@@ -341,6 +399,26 @@ class SettingsDialog(QDialog):
         self.quality.setCurrentIndex(quality_idx)
         self.vertical.setChecked(vertical)
         self.auto_record.setChecked(auto_record)
+
+    def _run_usb_preflight(self):
+        """USB pre-flight: UsbMirror.preflight() (Part 1) ko guarded call karo.
+
+        Import try/except me hai — usb_video module missing/broken ho to status
+        line "USB check unavailable" dikhti hai. preflight() ka exception bhi
+        status line banta hai, crash nahi. Dialog ka baaki kaam kabhi nahi rukta.
+        """
+        self.usb_status.setText("USB check ho raha hai...")
+        try:
+            from .usb_video import UsbMirror
+        except Exception:
+            self.usb_status.setText("USB check unavailable — usb_video module nahi mila.")
+            return
+        try:
+            result = UsbMirror.preflight()
+        except Exception as exc:  # noqa: BLE001 - preflight failure is a status line, not a crash
+            self.usb_status.setText(f"USB check failed: {exc}")
+            return
+        self.usb_status.setText(_preflight_text(result))
 
     def _open_driver_store(self):
         """USB driver (Apple Devices) — official Microsoft Store listing kholo.
