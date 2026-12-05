@@ -60,7 +60,7 @@ class Recorder:
         self._vstream.width = self.out_w
         self._vstream.height = self.out_h
         self._vstream.pix_fmt = "yuv420p"
-        self._vstream.options = {"crf": "20", "preset": "veryfast", "tune": "zerolatency"}
+        self._vstream.options = {"crf": "18", "preset": "fast", "tune": "zerolatency"}
         self._astream = self._container.add_stream("aac", rate=AUDIO_RATE)
         self._astream.codec_context.sample_rate = AUDIO_RATE
         self._astream.codec_context.layout = "stereo"
@@ -83,7 +83,10 @@ class Recorder:
             try:
                 frame = av.VideoFrame.from_ndarray(bgra, format="bgra")
                 # Upscale to 4K with high-quality scaling, keep aspect (letterbox handled by UI target)
-                frame = frame.reformat(width=self.out_w, height=self.out_h, format="yuv420p")
+                # Lanczos for upscale (sharpest libswscale filter); None = PyAV
+                # default scaler when the output is not bigger than the source.
+                interp = "lanczos" if (self.out_w > w or self.out_h > h) else None
+                frame = frame.reformat(width=self.out_w, height=self.out_h, format="yuv420p", interpolation=interp)
                 pts = self._video_pts()
                 # Stable 60fps: never go backwards, repeat last frame if input is slow
                 if self._last_pts is not None and pts <= self._last_pts:
