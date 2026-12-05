@@ -23,12 +23,10 @@ from PySide6.QtGui import (
     QFontMetrics,
     QIcon,
     QImage,
-    QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
     QPixmap,
-    QRadialGradient,
     QTransform,
 )
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
@@ -39,7 +37,10 @@ log = logging.getLogger(__name__)
 
 SHADOW = 22  # px around the phone for the drop shadow
 BAR = 40  # px above the phone for the hover bar
-BBAR = 54  # DouWan-style bottom control bar (Record / Screenshot / Settings)
+BBAR = 64  # bottom control bar: big REC + Screenshot + Settings + USB/Wi-Fi selector
+# Dashboard palette — flat dark, gold only as accent. No gradients, no glow.
+BG, PANEL, BORDER = "#0E0F13", "#17181D", "#2A2B31"
+GOLD = "#F5C518"
 DEFAULT_ASPECT = 1920 / 1080  # landscape 16:9 — BGMI/streaming default
 
 # input mapping when iPhone control is on
@@ -77,10 +78,8 @@ def app_icon(size: int = 64) -> QIcon:
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
     p.scale(size / 64, size / 64)
-    g = QLinearGradient(0, 0, 64, 64)
-    g.setColorAt(0, QColor("#f5c518"))
-    g.setColorAt(1, QColor("#b8860b"))
-    p.setBrush(g)
+    # Flat dashboard icon: solid gold phone slab, no gradient.
+    p.setBrush(QColor(GOLD))
     p.setPen(QPen(QColor("#1c1c1e"), 3))
     p.drawRoundedRect(QRectF(16, 3, 32, 58), 9, 9)
     p.setBrush(QColor("#1c1c1e"))
@@ -253,7 +252,14 @@ class PhoneWindow(QWidget):
             return
         w, h = self.phone_size()
         dpr = self.devicePixelRatioF()
-        self.rx.decoder.target = (round(w * dpr), round(h * dpr))
+        target = (round(w * dpr), round(h * dpr))
+        self.rx.decoder.target = target
+        # USB mode uses a separate HEVC decoder (win.usb_decoder, set by
+        # __main__.py); give it the same target so USB frames get the same
+        # LANCZOS upscale as AirPlay frames.
+        usb_decoder = getattr(self, "usb_decoder", None)
+        if usb_decoder is not None:
+            usb_decoder.target = target
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -370,7 +376,7 @@ class PhoneWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.fillRect(self.rect(), QColor("#000000"))
+                p.fillRect(self.rect(), QColor(BG))
         rect = self.phone_rect()
         r = self.corner_radius()
 
@@ -399,15 +405,12 @@ class PhoneWindow(QWidget):
 
         self._paint_touches(p, rect, r)
 
-        # bezel
+                # bezel — flat 1px neutral border, no gold ring, no glow
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(245, 197, 24, 140), 1.5))
-        p.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), r, r)
-        p.setPen(QPen(QColor(0, 0, 0, 120), 1))
-        p.drawRoundedRect(rect.adjusted(-0.5, -0.5, 0.5, 0.5), r + 0.5, r + 0.5)
+        p.setPen(QPen(QColor(BORDER), 1))
+        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), r, r)
 
-        if self.hover:
-            self._paint_bar(p)
+                self._paint_status_strip(p)
         self._paint_bottom_bar(p)
         self._paint_magic_frame(p)
         self._paint_status_pill(p)
@@ -417,13 +420,9 @@ class PhoneWindow(QWidget):
         # Premium waiting screen: flat dark, stacked layout — glyph, title,
         # sub, phir footer. Sab kuch measure karke draw hota hai, isliye
         # text kabhi ek dusre se takrayega nahi.
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#121317"))
-        p.drawRoundedRect(rect, r, r)
-        vig = QRadialGradient(rect.center(), rect.width() * 0.62)
-        vig.setColorAt(0, QColor(255, 255, 255, 10))
-        vig.setColorAt(1, QColor(0, 0, 0, 60))
-        p.setBrush(vig)
+                # Flat waiting panel: #17181D + 1px #2A2B31 border, no radial vignette.
+        p.setPen(QPen(QColor(BORDER), 1))
+        p.setBrush(QColor(PANEL))
         p.drawRoundedRect(rect, r, r)
 
         name = self.info.get("name") or self.settings["name"]
@@ -478,7 +477,7 @@ class PhoneWindow(QWidget):
         if addrs:
             f = QFont("Segoe UI", 8)
             p.setFont(f)
-            p.setPen(QColor(255, 255, 255, 90))
+                        p.setPen(QColor("#9a9aa5"))
             foot = "PC: " + ", ".join(addrs) + "  -  iPhone and PC must be on the same Wi-Fi"
             foot = QFontMetrics(f).elidedText(foot, Qt.ElideRight, int(rect.width() - 16))
             p.drawText(QRectF(rect.x(), rect.bottom() - 26, rect.width(), 20), Qt.AlignHCenter, foot)
@@ -585,53 +584,90 @@ class PhoneWindow(QWidget):
         first = self.control_message.splitlines()[0] if self.control_message else ""
         return f"Control error: {first}" if first else "Control error"
 
-    def _bar_labels(self) -> list:
-        """Top bar label, most detailed first; the painter uses the first one that fits."""
+    def _strip_labels(self) -> list:
+        """Status strip text, most detailed first; the painter uses the first one that fits."""
         if self._hint_text and time.monotonic() < self._hint_until:
             return [self._hint_text]
-        name = self.client or "iPhone"
-        fps = f"{self.fps:.0f} fps" if self.state == "mirroring" and self.fps else ""
+        name = self.client or self.info.get("name") or self.settings["name"] or "iPhone"
+        conn = self._connection_label()
+        res = self._resolution_text()
+        sep = "  \u00b7  "
+        parts = [name, conn, res]
+        if self.state == "mirroring":
+            parts.append(f"{self.fps:.0f} FPS" if self.fps else "LIVE")
+            rec = self._rec_time_text()
+            if rec:
+                parts.append(rec)
         status = self._control_status()
-        sep = "  ·  "
-        labels = [sep.join(x for x in (name, fps, status) if x)]
-        if fps:
-            labels.append(sep.join(x for x in (name, status) if x))
         if status:
-            labels.append(status)
+            parts.append(status)
+        labels = [sep.join(parts)]
+        if self.state == "mirroring" and self.fps:
+            labels.append(sep.join(x for x in (name, conn, res, self._rec_time_text(), status) if x))
+        if status:
+            labels.append(sep.join(x for x in (name, conn, status) if x))
+        labels.append(name)
         return labels
 
-    def _bar_label(self) -> str:
-        return self._bar_labels()[0]
+    def _connection_label(self) -> str:
+        """USB / Wi-Fi — from settings["connection"] (Part 2: also the mirror source)."""
+        return "USB" if self.settings.get("connection") == "usb" else "Wi-Fi"
+
+    def _resolution_text(self) -> str:
+        """Live source resolution when known, else the requested mirror size."""
+        if self.src_size:
+            return f"{self.src_size[0]}\u00d7{self.src_size[1]}"
+        return f"{int(self.settings.get('width', 1920))}\u00d7{int(self.settings.get('height', 1080))}"
+
+    def _rec_time_text(self) -> str:
+        """REC timer text (record_ui sets _rec_started); '' when not recording."""
+        if not getattr(self, "recording", False):
+            return ""
+        started = getattr(self, "_rec_started", None)
+        if started:
+            secs = int(time.monotonic() - started)
+            return f"REC {secs // 60:02d}:{secs % 60:02d}"
+        return "REC"
 
     def _control_color(self) -> QColor:
+        # Flat HUD: static status colours, no pulsing alpha.
         st = self.control_state
         if st == READY:
             return QColor(GREEN)
         if st == STARTING:
-            c = QColor(ORANGE)
-            c.setAlphaF(0.35 + 0.65 * (0.5 + 0.5 * math.sin(time.monotonic() * 2 * math.pi / 1.1)))
-            return c
+            return QColor(ORANGE)
         if st == ERROR:
             return QColor(RED)
         return QColor(255, 255, 255, 220)
 
-    def _paint_bar(self, p):
+    def _paint_status_strip(self, p):
+        """Top status strip — always visible (no hover wait), flat dashboard style.
+
+        #17181D panel, 1px #2A2B31 border, 8px radius (was a floating pill).
+        Left: device \u00b7 connection \u00b7 resolution \u00b7 FPS \u00b7 REC time.
+        Right: audio level (5 flat segments, mirroring only) + control/home/pin/min/close.
+        """
         b = self._bar_rect()
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(30, 30, 34, 225))
-        p.drawRoundedRect(b, b.height() / 2, b.height() / 2)
+        p.setPen(QPen(QColor(BORDER), 1))
+        p.setBrush(QColor(PANEL))
+        p.drawRoundedRect(b, 8, 8)
         btn = self._buttons()
 
         font = QFont("Segoe UI Semibold", 9)
         p.setFont(font)
-        text_rect = QRectF(b.x() + 14, b.y(), max(0.0, btn["control"].left() - b.x() - 18), b.height())
         fm = QFontMetrics(font)
-        labels = self._bar_labels()
+        # audio meter ke liye jagah chhodo (mirroring par hi dikhta hai)
+        meter_w = 52.0 if self.state == "mirroring" else 0.0
+        text_rect = QRectF(b.x() + 14, b.y(), max(0.0, btn["control"].left() - b.x() - 18 - meter_w), b.height())
+        labels = self._strip_labels()
         label = next((t for t in labels if fm.horizontalAdvance(t) <= text_rect.width()), None)
         if label is None:
             label = fm.elidedText(labels[-1], Qt.ElideRight, int(text_rect.width()))
         p.setPen(QColor(255, 255, 255, 220))
         p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, label)
+
+        if self.state == "mirroring":
+            self._paint_audio_meter(p, QRectF(btn["control"].left() - 56, b.center().y() - 5, 44, 10))
 
         s = btn["close"].width()
         k = s / 30  # glyph scale
@@ -663,20 +699,68 @@ class PhoneWindow(QWidget):
         p.drawEllipse(QPointF(c.x(), c.y() - 1.6 * k), 3.6 * k, 3.6 * k)
         p.drawLine(QPointF(c.x(), c.y() + 2.0 * k), QPointF(c.x(), c.y() + 6.4 * k))
 
+
+    def _paint_audio_meter(self, p, r):
+        """Audio level (record_ui win._audio_level, 0..1) — 5 flat segments, no gradient.
+
+        Reuses the existing game+mic level; the old bottom-bar meter (U12) moves here
+        so the bottom bar has room for the USB/Wi-Fi selector. Lit segments are gold,
+        unlit are #2A2B31 — silence reads as five dark segments, not a missing meter.
+        """
+        lvl = float(getattr(self, "_audio_level", 0.0) or 0.0)
+        lit = int(round(min(1.0, max(0.0, lvl)) * 5))
+        seg_w, gap = 7.0, 2.0
+        for i in range(5):
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(GOLD) if i < lit else QColor(BORDER))
+            p.drawRoundedRect(QRectF(r.x() + i * (seg_w + gap), r.y(), seg_w, r.height()), 2, 2)
+
     # ------------------------------------------------------------ DouWan-style bottom control bar
     def _bottom_bar_rect(self) -> QRectF:
         r = self.phone_rect()
         return QRectF(r.x(), r.bottom() + 6, r.width(), BBAR - 12)
 
     def _bottom_buttons(self):
+        """Bottom bar layout — window jitna chauda, buttons utne fit.
+
+        REC sabse bada (streamer ka main button), phir Screenshot / Settings,
+        phir USB | Wi-Fi segmented selector. Widths label se measure hoti hain
+        (min width = text + padding), bachi jagah weights se banti hai; chhoti
+        window par sab proportionally sikudte hain, kabhi bar se bahar nahi
+        jate — old fixed 118px buttons 400px window par bar se bahar nikal
+        jate the (3 x 118 + gaps = 378 > 356 phone width).
+        Returns rects for record / shot / settings / conn_usb / conn_wifi.
+        """
         b = self._bottom_bar_rect()
-        labels = [("record", "●  REC"), ("shot", "Screenshot"), ("settings", "Settings")]
-        bw = 118.0
-        bh = 34.0
-        total = bw * len(labels) + 12 * (len(labels) - 1)
-        x = b.center().x() - total / 2
+        pad, gap = 8.0, 8.0
+        avail = max(120.0, b.width() - 2 * pad - 3 * gap)
+        fm = QFontMetrics(QFont("Segoe UI Semibold", 10))
+
+        def _min_w(text):
+            return fm.horizontalAdvance(text) + 22
+
+        mins = {
+            "record": _min_w("\u25cf  REC"),
+            "shot": _min_w("Screenshot"),
+            "settings": _min_w("Settings"),
+            "conn": _min_w("USB") + _min_w("Wi-Fi"),
+        }
+        weights = {"record": 1.35, "shot": 1.0, "settings": 1.0, "conn": 1.45}
+        total_w = sum(weights.values())
+        widths = {k: max(mins[k], avail * w / total_w) for k, w in weights.items()}
+        over = sum(widths.values()) - avail
+        if over > 0:  # bahut chhoti window: sab proportionally sikudo, text elide hoga
+            widths = {k: v * avail / sum(widths.values()) for k, v in widths.items()}
+        bh = 40.0
         y = b.center().y() - bh / 2
-        return {n: QRectF(x + i * (bw + 12), y, bw, bh) for i, (n, _) in enumerate(labels)}
+        x = b.x() + pad
+        rects = {}
+        for name in ("record", "shot", "settings"):
+            rects[name] = QRectF(x, y, widths[name], bh)
+            x += widths[name] + gap
+        rects["conn_usb"] = QRectF(x, y, widths["conn"] / 2, bh)
+        rects["conn_wifi"] = QRectF(x + widths["conn"] / 2, y, widths["conn"] / 2, bh)
+        return rects
 
     def _bottom_button_at(self, pos):
         for name, r in self._bottom_buttons().items():
@@ -686,44 +770,63 @@ class PhoneWindow(QWidget):
 
     def _paint_bottom_bar(self, p):
         b = self._bottom_bar_rect()
-        # Pro theme: flat bar, 1px top border — saaf, professional look
+        # Flat dashboard bar: #17181D panel, 1px #2A2B31 top edge, 8px radius.
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(23, 24, 29, 255))
-        p.drawRoundedRect(b, 10, 10)
-        p.setPen(QPen(QColor(42, 43, 49, 255), 1))
+        p.setBrush(QColor(PANEL))
+        p.drawRoundedRect(b, 8, 8)
+        p.setPen(QPen(QColor(BORDER), 1))
         p.drawLine(QPointF(b.x() + 14, b.y() + 1), QPointF(b.right() - 14, b.y() + 1))
-        # Audio level meter (left end): game/mic audio aa raha hai ya nahi, ek nazar me
-        lvl = float(getattr(self, "_audio_level", 0.0) or 0.0)
-        if lvl > 0.01 and b.width() > 520:
-            mw = 64.0
-            mx = b.x() + 14
-            my = b.center().y() - 3
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 255, 255, 40))
-            p.drawRoundedRect(QRectF(mx, my, mw, 6), 3, 3)
-            p.setBrush(QColor(245, 197, 24, 220))
-            p.drawRoundedRect(QRectF(mx, my, max(4.0, mw * min(1.0, lvl)), 6), 3, 3)
-        labels = {"record": "●  REC", "shot": "Screenshot", "settings": "Settings"}
+        layout = self._bottom_buttons()
+        recording = bool(getattr(self, "recording", False))
         font = QFont("Segoe UI Semibold", 10)
+        fm = QFontMetrics(font)
         p.setFont(font)
-        for name, r in self._bottom_buttons().items():
-            # har button ka apna proper background — khaali text nahi
-            p.setPen(QPen(QColor(46, 47, 54, 255), 1))
-            if name == "record" and getattr(self, "recording", False):
-                p.setBrush(QColor(120, 20, 16, 255))
-            elif getattr(self, "_hover_bbtn", None) == name:
-                p.setBrush(QColor(38, 39, 46, 255))
+        labels = {"record": "\u25cf  REC", "shot": "Screenshot", "settings": "Settings"}
+        for name in ("record", "shot", "settings"):
+            r = layout[name]
+            hover = getattr(self, "_hover_bbtn", None) == name
+            p.setPen(QPen(QColor(BORDER), 1))
+            if name == "record" and recording:
+                p.setBrush(QColor("#7a1410"))  # flat dark red, no pulse
+            elif hover:
+                p.setBrush(QColor("#26272d"))
             else:
-                p.setBrush(QColor(30, 31, 36, 255))
+                p.setBrush(QColor("#1e1f24"))
             p.drawRoundedRect(r, 8, 8)
-            if name == "record" and getattr(self, "recording", False):
-                pulse = 150 + int(105 * math.sin(time.monotonic() * 5.0))
-                p.setPen(QColor(255, 69, 58, pulse))
+            if name == "record" and recording:
+                p.setPen(QColor(255, 255, 255, 235))
             elif name == "record":
-                p.setPen(QColor(245, 197, 24, 255))
+                p.setPen(QColor(GOLD))
             else:
                 p.setPen(QColor(255, 255, 255, 220))
-            p.drawText(r, Qt.AlignCenter, labels[name])
+            p.drawText(r, Qt.AlignCenter, fm.elidedText(labels[name], Qt.ElideRight, int(r.width() - 10)))
+        # USB | Wi-Fi segmented selector — active segment gold text + gold underline.
+        conn_rect = QRectF(layout["conn_usb"].x(), layout["conn_usb"].y(),
+                           layout["conn_usb"].width() + layout["conn_wifi"].width(),
+                           layout["conn_usb"].height())
+        p.setPen(QPen(QColor(BORDER), 1))
+        p.setBrush(QColor("#1e1f24"))
+        p.drawRoundedRect(conn_rect, 8, 8)
+        mid_x = layout["conn_usb"].right()
+        p.setPen(QPen(QColor(BORDER), 1))
+        p.drawLine(QPointF(mid_x, conn_rect.y() + 8), QPointF(mid_x, conn_rect.bottom() - 8))
+        conn = self._connection_label()
+        for name, text in (("conn_usb", "USB"), ("conn_wifi", "Wi-Fi")):
+            r = layout[name]
+            active = conn == text
+            hover = getattr(self, "_hover_bbtn", None) == name
+            if active:
+                p.setPen(QColor(GOLD))
+            elif hover:
+                p.setPen(QColor(255, 255, 255, 220))
+            else:
+                p.setPen(QColor("#9a9aa5"))
+            p.drawText(r, Qt.AlignCenter, text)
+            if active:
+                uw = r.width() * 0.6
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(GOLD))
+                p.drawRoundedRect(QRectF(r.center().x() - uw / 2, r.bottom() - 6, uw, 3), 1, 1)
 
     def _paint_magic_frame(self, p):
         """Pro theme: clean 1px border, no animated gradient — ekdum saaf look."""
@@ -733,36 +836,41 @@ class PhoneWindow(QWidget):
         p.drawRoundedRect(rect, 10, 10)
 
     def _paint_status_pill(self, p):
-        """Magic UI status pill: LIVE / REC / Waiting / Connecting — top-left corner.
-        Pill ki width text ke hisab se banti hai, isliye lamba text cut nahi hota."""
+        """Status pill — flat dashboard style: #17181D panel, 1px #2A2B31 border, 8px radius.
+
+        States bilkul pehle jaise: mirroring + REC par timer, connecting,
+        iPhone locked, baaki par Waiting; plain live mirror par koi pill nahi.
+        Sirf look badla hai — dot ab static hai (4Hz pulse hata diya), gold
+        sirf Waiting/Connecting dot par accent ke taur par hai.
+        """
         rect = self.phone_rect()
-        pulse = 0.55 + 0.45 * math.sin(time.monotonic() * 4.0)
         if self.state == "mirroring" and getattr(self, "recording", False):
             started = getattr(self, "_rec_started", None)
             if started:
                 secs = int(time.monotonic() - started)
-                text = f"●  REC {secs // 60:02d}:{secs % 60:02d}"
+                text = f"\u25cf  REC {secs // 60:02d}:{secs % 60:02d}"
             else:
-                text = "●  REC"
-            dot = QColor(255, 69, 58, int(255 * pulse))
+                text = "\u25cf  REC"
+            dot = QColor("#ff453a")
         elif self.state == "mirroring":  # plain live mirror — koi pill nahi, screen saaf rakho
             return
         elif self.state == "connecting":
-            dot, text = QColor(245, 197, 24, int(255 * pulse)), "Connecting..."
+            dot, text = QColor(GOLD), "Connecting..."
         elif self.state == "paused":
             dot, text = QColor(255, 255, 255, 200), "iPhone locked"
         else:
-            dot, text = QColor(245, 197, 24, int(255 * pulse)), "Waiting for iPhone"
+            dot, text = QColor(GOLD), "Waiting for iPhone"
         font = QFont("Segoe UI Semibold", 10)
         fm = QFontMetrics(font)
         max_w = max(60.0, rect.width() - 24)
         tw = min(float(fm.horizontalAdvance(text)), max_w - 46)
         text = fm.elidedText(text, Qt.ElideRight, int(tw))
         pill = QRectF(rect.x() + 12, rect.y() + 12, 30 + fm.horizontalAdvance(text) + 16, 28)
-        p.setPen(QPen(QColor(42, 43, 49, 255), 1))
+        p.setPen(QPen(QColor(BORDER), 1))
         p.setBrush(QColor(23, 24, 29, 235))
-        p.drawRoundedRect(pill, 14, 14)
+        p.drawRoundedRect(pill, 8, 8)
         p.setBrush(dot)
+        p.setPen(Qt.NoPen)
         p.drawEllipse(QPointF(pill.x() + 18, pill.center().y()), 5, 5)
         p.setPen(QColor(255, 255, 255, 235))
         p.setFont(font)
@@ -780,6 +888,35 @@ class PhoneWindow(QWidget):
         elif name == "settings":
             from .settings_ui import open_settings
             open_settings(self)
+        elif name == "conn_usb":
+            self._set_connection(True)
+        elif name == "conn_wifi":
+            self._set_connection(False)
+
+    def _set_connection(self, want_usb):
+        """Bottom-bar USB/Wi-Fi selector: settings value + WDA control ek saath.
+
+        Mirror source (USB wire vs Wi-Fi AirPlay) __main__ me startup par
+        settings["connection"] se chunta hai (Part 2 wiring) — yahan dobara
+        start nahi hota. Ye selector sirf settings value likhta hai aur WDA
+        control ko on/off karta hai, bilkul Settings dialog ke save() jaisa.
+        """
+                want = "usb" if want_usb else "wifi"
+        if self.settings.get("connection") != want:
+            self.settings["connection"] = want
+            self.settings.save()
+            # Mirror source (USB wire vs Wi-Fi AirPlay) startup par chunta
+            # hai — ye selector sirf settings likhta hai, source tabhi
+            # badlega jab app restart hogi.
+            self._hint("Connection badal gaya — mirror ke liye app restart karo")
+        if self.ctrl is None:
+            self._hint("iPhone control is not available")
+            return
+        if want_usb and not self.ctrl.active:
+            self._toggle_control()
+        elif not want_usb and self.ctrl.active:
+            self._toggle_control()
+        self.update()
 
     @staticmethod
     def _paint_hand(p, c, k, color):
@@ -822,8 +959,13 @@ class PhoneWindow(QWidget):
 
     # ------------------------------------------------------------ animation
     def _needs_anim(self):
-        # Pro theme: LIVE/REC dot + timer animate karte hain
-        return True
+        # Flat HUD: koi pulsing dot / shimmer nahi, isliye 16ms timer sirf
+        # tab chalta hai jab kuch badal raha ho — touch effects, REC timer,
+        # ya non-mirroring state (wahan frame repaint nahi aata). Plain live
+        # mirror par har frame waise bhi on_frame -> update() karta hai.
+        if self._effects or getattr(self, "recording", False):
+            return True
+        return self.state != "mirroring"
 
     def _update_anim(self):
         if self._needs_anim() and not self._anim.isActive():
@@ -986,7 +1128,7 @@ class PhoneWindow(QWidget):
 
     def event(self, e):
         if e.type() == QEvent.ToolTip:
-            name = self._button_at(QPointF(e.pos())) if self.hover else None
+                        name = self._button_at(QPointF(e.pos()))
             if name:
                 QToolTip.showText(e.globalPos(), self._button_tip(name), self)
             else:
@@ -1008,11 +1150,10 @@ class PhoneWindow(QWidget):
         if e.button() != Qt.LeftButton:
             return
         pos = e.position()
-        if self.hover:
-            name = self._button_at(pos)
-            if name:
-                self._button(name)
-                return
+                name = self._button_at(pos)
+        if name:
+            self._button(name)
+            return
         bname = self._bottom_button_at(pos)
         if bname:
             self._bottom_button(bname)
@@ -1038,7 +1179,7 @@ class PhoneWindow(QWidget):
         if self.drag_offset is not None and e.buttons() & Qt.LeftButton:
             self.move(e.globalPosition().toPoint() - self.drag_offset)
             return
-        name = self._button_at(pos) if self.hover else None
+                name = self._button_at(pos)
         if name != self._hover_btn:
             self._hover_btn = name
             self.update()
@@ -1216,7 +1357,11 @@ class PhoneWindow(QWidget):
             os.startfile(str(LOG_FILE))
 
     def screenshot(self):
-        frame = getattr(self.rx.decoder, "last_frame", None) if self.rx else None
+        # USB mode uses a separate HEVC decoder; screenshot from whichever
+        # decoder is actually receiving frames (rx.decoder is idle in USB
+        # mode, so its last_frame is always None there).
+        dec = getattr(self, "usb_decoder", None) or (self.rx.decoder if self.rx else None)
+        frame = getattr(dec, "last_frame", None) if dec is not None else None
         if frame is None:
             self._hint("Nothing to save yet")
             return
